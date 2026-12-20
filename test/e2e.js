@@ -1,0 +1,41 @@
+const B='http://localhost:3111';
+const call=async(m,p,b,t)=>{const r=await fetch(B+p,{method:m,headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:m==='GET'||m==='DELETE'?undefined:JSON.stringify(b||{})});return{s:r.status,d:await r.json().catch(()=>({}))}};
+const ck=(l,c)=>console.log(c?'PASS':'FAIL',l);
+(async()=>{
+let r=await call('POST','/api/login',{phone:'admin',password:'adminpass1'});ck('admin login',r.s==200&&r.d.user.admin);const A=r.d.token;
+r=await call('POST','/api/register',{name:'زبون',phone:'٠٧٩٠٠٠٠٠٠٢',password:'secret2'});ck('register (arabic digits)',r.s==200&&!r.d.user.admin);const C=r.d.token;
+r=await call('POST','/api/register',{name:'زبون',phone:'0790000002',password:'secret2'});ck('dup phone 409',r.s==409);
+r=await call('POST','/api/products',{name:'x',price:5000,store:'other'},C);ck('customer cannot add',r.s==403);
+r=await call('POST','/api/admin/merchants',{username:'Shop_1',password:'abc123',store_name:'متجر أحمد'},A);ck('create merchant',r.s==200);
+r=await call('POST','/api/login',{phone:'shop_1',password:'abc123'});ck('merchant login',r.s==200&&r.d.user.merchant);const Mt=r.d.token;
+const img='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+r=await call('POST','/api/products',{name:'منتج تاجر',descr:'d',price:20000,store:'home',cat:'مطبخ',image:img},Mt);ck('merchant add product',r.s==200);const pid=r.d.id;
+const ir=await fetch(B+'/img/'+pid);ck('image served',ir.status==200&&ir.headers.get('content-type')=='image/png');
+r=await call('GET','/api/products');ck('products list (seed+new)',r.d.products.length==40&&r.d.products.find(p=>p.id==pid).hasImg&&r.d.products.find(p=>p.id==pid).sname=='متجر أحمد');
+// cash order
+r=await call('POST','/api/orders',{pay:'cash',items:[{id:pid,qty:2,opt:''}],delivery:{mode:'home',name:'زبون',phone:'079',address:'عمان'}},C);ck('cash order',r.s==200&&r.d.orders[0].total==42000);const oc=r.d.orders[0].id;
+r=await call('GET','/api/orders?role=seller',null,Mt);ck('seller sees order, net 90%',r.d.orders.length==1&&r.d.orders[0].net==38000&&r.d.orders[0].commission==4000);
+r=await call('POST','/api/orders/'+oc+'/ship',{},Mt);ck('ship',r.s==200);
+r=await call('POST','/api/orders/'+oc+'/receive',{},Mt);ck('seller cannot receive',r.s==403);
+r=await call('POST','/api/orders/'+oc+'/receive',{},C);ck('buyer receive',r.s==200&&r.d.commission==4000);
+r=await call('POST','/api/orders/'+oc+'/receive',{},C);ck('double receive blocked',r.s==409);
+// card order + escrow
+r=await call('POST','/api/orders',{pay:'card',items:[{id:pid,qty:1,opt:''}],delivery:{mode:'pick',name:'زبون',phone:'079'}},C);const ocd=r.d.orders[0].id;ck('card order pending',r.s==200&&r.d.orders[0].total==20000);
+r=await call('POST','/api/dev/pay/'+ocd,{},Mt);ck('only buyer can pay',r.s==403);
+r=await call('POST','/api/dev/pay/'+ocd,{},C);ck('pay',r.s==200);
+r=await call('GET','/api/admin/summary',null,A);const esc=r.d.ledger.find(x=>x.account=='escrow');ck('escrow holds 20000',esc&&esc.balance==20000);
+r=await call('POST','/api/orders/'+ocd+'/ship',{},Mt);r=await call('POST','/api/orders/'+ocd+'/dispute',{},C);ck('dispute',r.s==200);
+r=await call('POST','/api/admin/orders/'+ocd+'/resolve',{outcome:'refund'},A);ck('refund',r.s==200&&r.d.refunded==20000);
+r=await call('GET','/api/admin/summary',null,A);ck('escrow back to 0',r.d.ledger.find(x=>x.account=='escrow').balance==0);
+r=await call('GET','/api/notifications',null,Mt);ck('merchant notifications',r.d.notifications.length>=2);
+r=await call('GET','/api/admin/summary',null,C);ck('customer blocked from admin',r.s==403);
+r=await call('GET','/api/me',null,'bad');ck('bad token 401',r.s==401);
+r=await call('POST','/api/admin/merchants',{username:'shop_1',password:'zzzzzz'},A);ck('dup merchant 409',r.s==409);
+const lst=await call('GET','/api/admin/merchants',null,A);
+r=await call('PUT','/api/admin/merchants',{id:lst.d.merchants[0].id,password:'newpass1'},A);ck('reset pw',r.s==200);
+r=await call('GET','/api/me',null,Mt);ck('old session killed',r.s==401);
+r=await call('POST','/api/login',{phone:'shop_1',password:'newpass1'});ck('login new pw',r.s==200);
+for(let i=0;i<12;i++)r=await call('POST','/api/login',{phone:'victim',password:'x'+i});ck('rate limit 429',r.s==429);
+r=await call('DELETE','/api/products/'+pid,null,C);ck('customer cannot delete',r.s==403);
+const h=await fetch(B+'/');ck('index served',h.status==200&&(await h.text()).includes('سوق'));
+})();
