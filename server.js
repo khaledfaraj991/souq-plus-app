@@ -206,8 +206,12 @@ async function api(m, url, p, b, u, ip) {
         (groups[pp.seller] = groups[pp.seller] || []).push({ id: pp.id, name: pp.name, qty: i.qty, price: pp.price, opt: String(i.opt || '').slice(0, 20), phys: pp.phys });
       }
       const made = [];
+      // أجرة توصيل واحدة لكل السلة مهما كان عدد التجار: تُحسب على مجموع المنتجات الملموسة وتُسجَّل على أول طلب ملموس
+      const physSub = Object.values(groups).reduce((a, it) => a + it.filter(l => l.phys).reduce((s2, l) => s2 + l.qty * l.price, 0), 0);
+      let feeLeft = physSub > 0 && dl.mode != 'pick' ? (physSub >= 5e4 ? 0 : 2000) : 0;
       for (const sl of Object.keys(groups)) {
-        const items = groups[sl], sub = items.reduce((s, l) => s + l.qty * l.price, 0), phys = items.some(l => l.phys), ship = !phys || d.mode == 'pick' ? 0 : sub >= 5e4 ? 0 : 2000;
+        const items = groups[sl], sub = items.reduce((s, l) => s + l.qty * l.price, 0), phys = items.some(l => l.phys), ship = phys ? feeLeft : 0;
+        if (phys) feeLeft = 0;
         const o = { id: uid(), buyer: u.id, seller: sl, items, delivery: dl, total: sub + ship, shipping: ship, status: method == 'cash' ? 'FUNDED' : 'PENDING', pay_ref: method == 'card' ? 'pay_' + uid() : null, method, created: Date.now(), shipped_at: null, received_at: null, released_at: null };
         await run('INSERT INTO orders(id,buyer,seller,items,delivery,total,shipping,status,pay_ref,method,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)', o.id, o.buyer, o.seller, JSON.stringify(items), JSON.stringify(dl), o.total, o.shipping, o.status, o.pay_ref, method, o.created);
         if (method == 'cash') { await announce(o); await saveOrd(o) }
@@ -286,6 +290,21 @@ async function api(m, url, p, b, u, ip) {
     const n = (await one("SELECT COUNT(*) AS n FROM products WHERE seller='demo'")).n;
     await run("DELETE FROM products WHERE seller='demo'");
     return { deleted: n };
+  }
+  if (m == 'GET' && p == '/api/admin/deliveries') {
+    adm(u);
+    const rows = await all("SELECT o.*,b.name AS bname,b.phone AS bphone,COALESCE(NULLIF(s.store_name,''),s.name) AS sname,s.phone AS sphone FROM orders o LEFT JOIN users b ON b.id=o.buyer LEFT JOIN users s ON s.id=o.seller WHERE o.status IN ('FUNDED','SHIPPED') ORDER BY o.created ASC");
+    const g = new Map();
+    for (const r of rows) {
+      let dl = {}, it = []; try { dl = JSON.parse(r.delivery || '{}') } catch (_) {} try { it = JSON.parse(r.items || '[]') } catch (_) {}
+      if (!it.some(x => x.phys)) continue;
+      const key = r.buyer + '|' + (dl.mode || '') + '|' + (dl.address || '') + '|' + (dl.phone || '');
+      if (!g.has(key)) g.set(key, { customer: dl.name || r.bname || '', phone: dl.phone || r.bphone || '', mode: dl.mode || 'home', address: dl.address || '', location: dl.location || '', note: dl.note || '', cash: 0, stops: [] });
+      const x = g.get(key);
+      if (r.method == 'cash') x.cash += Number(r.total);
+      x.stops.push({ order: String(r.id).slice(0, 6), store: r.sname || '', phone: r.sphone || '', status: r.status, items: it.filter(i => i.phys).map(i => i.name + ' × ' + i.qty).join('، ') });
+    }
+    return { deliveries: [...g.values()] };
   }
   if (p == '/api/admin/summary') {
     adm(u);
