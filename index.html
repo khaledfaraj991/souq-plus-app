@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="خياري">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=2">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -136,7 +136,7 @@ body[data-lx=royal]{--lx1:#1b1038;--lx2:#4a2a7a;--lxa:#e0b84f}
 </style>
 </head>
 <body>
-<div class="top"><div class="r1"><div class="logo"><img class="lg" src="/icon-192.png" alt="" style="border-radius:8px"><span>خياري</span></div><div class="sbox"><input id="q" placeholder="ابحث في المتجر" autocomplete="off" aria-label="بحث"><span>🔍</span></div><button class="bell" id="bell" data-a="bell" aria-label="الإشعارات">🔔<b id="bb"></b></button></div><div class="loc">📍 الدفع بالفيزا محجوز بالضمان حتى تؤكد الاستلام</div></div>
+<div class="top"><div class="r1"><div class="logo"><img class="lg" src="/icon-192.png?v=2" alt="" style="border-radius:8px"><span>خياري</span></div><div class="sbox"><input id="q" placeholder="ابحث في المتجر" autocomplete="off" aria-label="بحث"><span>🔍</span></div><button class="bell" id="bell" data-a="bell" aria-label="الإشعارات">🔔<b id="bb"></b></button></div><div class="loc">📍 الدفع بالفيزا محجوز بالضمان حتى تؤكد الاستلام</div></div>
 <div class="sub2" id="stores"></div>
 <div id="main"></div>
 <nav class="tabs" id="tabs"></nav>
@@ -385,7 +385,7 @@ function hide(remember){if(bar)bar.style.display='none';if(remember){try{ls&&ls.
 function build(){
 if(bar)return bar;
 bar=document.createElement('div');bar.className='inst';bar.setAttribute('role','region');bar.setAttribute('aria-label','تثبيت التطبيق');
-var im=document.createElement('img');im.src='/icon-192.png';im.alt='';
+var im=document.createElement('img');im.src='/icon-192.png?v=2';im.alt='';
 var tx=document.createElement('div');tx.className='tx';
 var t=document.createElement('b');t.textContent='ثبّت خياري كتطبيق';
 var d=document.createElement('span');tx.appendChild(t);tx.appendChild(d);
