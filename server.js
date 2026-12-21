@@ -23,7 +23,9 @@ const SCHEMA = [
 "CREATE INDEX IF NOT EXISTS ix_orders_buyer ON orders(buyer)",
 "CREATE INDEX IF NOT EXISTS ix_orders_seller ON orders(seller)",
 "CREATE INDEX IF NOT EXISTS ix_events_who ON events(who)",
-"CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id)"
+"CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id)",
+"CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT, rating INTEGER NOT NULL, comment TEXT DEFAULT '', verified INTEGER DEFAULT 0, created INTEGER, UNIQUE(product_id, user_id))",
+"CREATE INDEX IF NOT EXISTS ix_reviews_product ON reviews(product_id)"
 ];
 
 /* ---------- أدوات ---------- */
@@ -147,7 +149,7 @@ async function api(m, url, p, b, u, ip) {
     return { user: pub(await one('SELECT * FROM users WHERE id=?', u.id)) };
   }
   if (m == 'GET' && p == '/api/products') {
-    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,(p.image IS NOT NULL) AS hasImg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller ORDER BY p.created DESC, p.rowid DESC")).map(x => Object.assign(x, { hasImg: !!x.hasImg })) };
+    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller ORDER BY p.created DESC, p.rowid DESC")).map(x => Object.assign(x, { hasImg: !!x.hasImg })) };
   }
   if (m == 'POST' && p == '/api/products') {
     mrc(u);
@@ -161,6 +163,33 @@ async function api(m, url, p, b, u, ip) {
   if (m == 'DELETE' && (mt = /^\/api\/products\/([^/]+)$/.exec(p))) {
     const pr = await one('SELECT seller FROM products WHERE id=?', mt[1]); if (!pr || (pr.seller != auth(u).id && !u.admin)) throw bad('غير مسموح', 403);
     await run('DELETE FROM products WHERE id=?', mt[1]); return { ok: true };
+  }
+  if (m == 'GET' && p == '/api/reviews') {
+    const pid = String(q.get('product') || '');
+    const rows = await all('SELECT id,user_id,user_name,rating,comment,verified,created FROM reviews WHERE product_id=? ORDER BY created DESC LIMIT 100', pid);
+    const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    for (const r of await all('SELECT rating,COUNT(*) AS c FROM reviews WHERE product_id=? GROUP BY rating', pid)) dist[r.rating] = Number(r.c);
+    const count = Object.values(dist).reduce((a, c) => a + c, 0), avg = count ? Math.round(Object.entries(dist).reduce((a, [k, c]) => a + k * c, 0) / count * 10) / 10 : 0;
+    return { count, avg, dist, reviews: rows.map(r => ({ id: r.id, name: r.user_name || 'زبون', rating: r.rating, comment: r.comment || '', verified: !!r.verified, created: r.created, mine: !!(u && u.id == r.user_id) })) };
+  }
+  if (m == 'POST' && p == '/api/reviews') {
+    auth(u); limit('rv:' + u.id, 20, 36e5);
+    const pid = String(b.product || ''), rating = Number(b.rating), comment = String(b.comment || '').trim().slice(0, 500);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw bad('اختر عدد النجوم من 1 إلى 5');
+    const pp = await one('SELECT id,seller FROM products WHERE id=?', pid);
+    if (!pp) throw bad('المنتج غير موجود', 404);
+    if (pp.seller == u.id) throw bad('لا يمكنك تقييم منتجك');
+    const ver = (await one("SELECT 1 x FROM orders WHERE buyer=? AND items LIKE ?", u.id, '%"id":"' + pid + '"%')) ? 1 : 0;
+    await run('INSERT INTO reviews(product_id,user_id,user_name,rating,comment,verified,created) VALUES(?,?,?,?,?,?,?) ON CONFLICT(product_id,user_id) DO UPDATE SET rating=excluded.rating,comment=excluded.comment,verified=excluded.verified,user_name=excluded.user_name,created=excluded.created', pid, u.id, String(u.name || 'زبون').slice(0, 40), rating, comment, ver, Date.now());
+    return { ok: true };
+  }
+  if (m == 'DELETE' && (mt = /^\/api\/reviews\/(\d+)$/.exec(p))) {
+    auth(u);
+    const r = await one('SELECT user_id FROM reviews WHERE id=?', Number(mt[1]));
+    if (!r) throw bad('التقييم غير موجود', 404);
+    if (r.user_id != u.id && !u.admin) throw bad('غير مسموح', 403);
+    await run('DELETE FROM reviews WHERE id=?', Number(mt[1]));
+    return { ok: true };
   }
   if (m == 'POST' && p == '/api/orders') {
     auth(u);

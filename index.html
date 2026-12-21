@@ -133,6 +133,11 @@ body[data-lx=royal]{--lx1:#1b1038;--lx2:#4a2a7a;--lxa:#e0b84f}
 .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--ora);color:#fff;margin-inline-end:6px}
 .det{font-size:13px;color:var(--mute);line-height:1.7;margin:4px 0}.det a{color:var(--lnk)}
 
+.rl{font-size:13px;color:var(--mute);margin:2px 0}.stars{color:#d5d9d9;letter-spacing:1px;white-space:nowrap}.stars i{font-style:normal}.stars i.on{color:#ffa41c}
+.fv{padding:6px 0;font-size:15px}.rv .mt{font-size:12px;color:var(--mute)}.rsum{display:flex;align-items:center;gap:14px;margin-bottom:8px}.rsum .big{font-size:38px;font-weight:800}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0}.bar>div{flex:1;height:9px;background:var(--ph);border-radius:5px;overflow:hidden}.bar b{display:block;height:100%;background:#ffa41c}.bar span{min-width:34px}
+.pick{display:flex;gap:4px;margin:6px 0}.pick button{background:none;border:0;font-size:34px;line-height:1;color:#d5d9d9;cursor:pointer;padding:0 2px}.pick button.on{color:#ffa41c}
+.rv textarea{width:100%;margin:6px 0}.rvi{border-top:1px solid var(--line);padding:12px 0}.rvi p{margin:6px 0;line-height:1.7}.vf{font-size:11px;color:var(--ok);font-weight:700}
 </style>
 </head>
 <body>
@@ -195,8 +200,19 @@ function lux(im){return luxC(im).toDataURL("image/jpeg",.8)}
 function photo(p,c){return '<div class="ph '+(c||"")+'">'+(p.hasImg?'<img alt="" src="'+__img(p.id)+'">':'<span class="em">'+p.emoji+'</span>')+'</div>'}
 function pr(p){return '<span class="price"><b>'+(p.price/1000)+'</b> د.أ'+(p.was>p.price?' <span class="was">'+(p.was/1000)+'</span>':'')+'</span>'}
 function dv(p){return p.phys?'<div class="dv">'+(p.price>=50000?'<b>توصيل مجاني</b>':'التوصيل ٢ د.أ')+' · <b>أو استلام من المتجر مجاناً</b></div>':'<div class="dv"><b>تسليم فوري</b> بعد الدفع</div>'}
+function stars(n){var r=Math.round(n||0),o="";for(var i=1;i<=5;i++)o+='<i class="'+(i<=r?"on":"")+'">★</i>';return '<span class="stars" aria-label="'+(n||0)+' من 5">'+o+'</span>'}
+function rline(p){return p.rcount>0?'<div class="rl">'+stars(p.ravg)+' <span>'+p.ravg+' ('+p.rcount+')</span></div>':''}
+function loadRv(id){return api("GET","/api/reviews?product="+encodeURIComponent(id)).then(function(d){S.rv=S.rv||{};S.rv[id]=d;var m=d.reviews.filter(function(x){return x.mine})[0];if(m){S.rt=m.rating;S.rtx=m.comment}if(S.view==="pd"&&S.pid===id)render();return d})}
+function vRv(p){var R=(S.rv||{})[p.id],h='<div class="box rv"><div class="sec"><h2 style="padding:0 0 8px">آراء الزبائن</h2>';
+if(!R)return h+'<div class="info">جاري التحميل...</div></div></div>';
+if(R.count){h+='<div class="rsum"><div class="big">'+R.avg+'</div><div>'+stars(R.avg)+'<div class="mt">'+R.count+' تقييم</div></div></div>';for(var i=5;i>=1;i--){var c=R.dist[i]||0,w=Math.round(c/R.count*100);h+='<div class="bar"><span>'+i+' ★</span><div><b style="width:'+w+'%"></b></div><span>'+w+'%</span></div>'}}else h+='<div class="info">لا توجد تقييمات بعد. كن أول من يكتب رأيه.</div>';
+h+='<hr>';
+if(!S.user)h+='<button class="bt g" data-a="rvlogin"><span>سجّل دخولك لتكتب رأيك</span></button>';
+else if(S.user.id!==p.seller){var rt=S.rt||0,mine=R.reviews.some(function(x){return x.mine});h+='<b>'+(mine?'عدّل رأيك':'اكتب رأيك في المنتج')+'</b><div class="pick">'+[1,2,3,4,5].map(function(i){return '<button data-a="rate" data-v="'+i+'" class="'+(i<=rt?"on":"")+'" aria-label="'+i+' نجوم">★</button>'}).join("")+'</div><textarea id="rvt" class="f" rows="3" maxlength="500" placeholder="شو رأيك بالمنتج؟ (اختياري)">'+esc(S.rtx||"")+'</textarea><button class="bt y" data-a="rvsend"><span>'+(mine?'حفظ التعديل':'نشر رأيي')+'</span></button>'}
+h+=R.reviews.map(function(x){return '<div class="rvi"><div class="rh"><b>'+esc(x.name)+'</b>'+(x.verified?' <span class="vf">مشتري موثّق</span>':'')+'</div><div>'+stars(x.rating)+' <span class="mt">'+new Date(x.created).toLocaleDateString("ar")+'</span></div>'+(x.comment?'<p>'+esc(x.comment)+'</p>':'')+((x.mine||(S.user&&S.user.admin))?'<button class="lnk" data-a="rvdel" data-v="'+x.id+'">حذف</button>':'')+'</div>'}).join("");
+return h+'</div></div>'}
 function card(p){var d=p.was>p.price?'<div><span class="dl">خصم '+Math.round((1-p.price/p.was)*100)+'%</span></div>':'';
-return '<div class="card" data-a="open" data-v="'+p.id+'"><button class="hrt" data-a="fav" data-v="'+p.id+'" aria-label="مفضلة">'+(S.favs[p.id]?"♥":"♡")+'</button>'+photo(p)+'<div class="ttl">'+esc(p.name)+' - '+esc(p.descr)+'</div>'+pr(p)+d+dv(p)+'<button class="ab" data-a="add" data-v="'+p.id+'">أضف للسلة</button></div>'}
+return '<div class="card" data-a="open" data-v="'+p.id+'">'+photo(p)+'<div class="ttl">'+esc(p.name)+' - '+esc(p.descr)+'</div>'+rline(p)+pr(p)+d+dv(p)+'<button class="ab" data-a="add" data-v="'+p.id+'">أضف للسلة</button></div>'}
 function track(o){var s=SI[o.status];return '<div class="trk">'+TL.map(function(x,i){return '<div'+(s>=0&&i<=s?' class="on"':'')+'>'+x+'</div>'}).join("")+'</div>'}
 function dets(o){var d=o.delivery,a=[["الدفع",o.method==="card"?"💳 فيزا (محجوز بالضمان)":"💵 كاش عند الاستلام"],["الاستلام",d.mode==="pick"?"🏬 من المتجر":(o.items.every(function(x){return !x.phys})?"⬇️ رقمي":"🚚 توصيل")],["العميل",(d.name||"")+" "+(d.phone||"")],["العنوان",d.address],["مكان الاستلام",d.mode==="pick"&&o.pickup?(o.pickup.name+" (سيتواصل معك البائع لتحديد مكان الاستلام)"):""],["الموقع",d.location],["ملاحظات",d.note]];
 return a.filter(function(x){return x[1]&&String(x[1]).trim()}).map(function(x){return '<div>'+x[0]+': '+(x[0]==="الموقع"?'<a target="_blank" rel="noopener" href="https://maps.google.com/?q='+encodeURIComponent(x[1])+'">فتح على الخريطة</a>':esc(x[1]))+'</div>'}).join("")}
@@ -217,9 +233,9 @@ h+='<div class="box"><h2>مقترح لك</h2>'+'<div class="lxb"><span>طريق�
 return h+(F.length?'<div class="grid lay-'+S.lay+'" style="margin-top:8px">'+F.map(card).join("")+'</div>':'<div class="empty"><big>🛍️</big>لا توجد منتجات هنا بعد.</div>')+'</div>'}
 function vSearch(){var s=$("q").value.trim(),L=S.P.filter(function(p){return (p.name+p.descr+p.cat).indexOf(s)>=0});if(!s)return '<div class="empty"><big>🔎</big>اكتب اسم منتج أو تصنيف.</div>';return L.length?'<div class="box" style="margin-top:0"><h2>نتائج «'+esc(s)+'»</h2><div class="grid">'+L.map(card).join("")+'</div></div>':'<div class="empty"><big>🔍</big>لا نتائج لـ «'+esc(s)+'»</div>'}
 function vFavs(){var L=S.P.filter(function(p){return S.favs[p.id]});return L.length?'<div class="box" style="margin-top:0"><h2>مفضلتك</h2><div class="grid">'+L.map(card).join("")+'</div></div>':'<div class="empty"><big>♡</big>لا توجد مفضلة. اضغط القلب على أي منتج.</div>'}
-function vPd(){var p=PB(S.pid);if(!p)return vHome();var st=ST[p.store],h='<div class="box" style="margin-top:0;padding-top:0"><button class="lnk" data-a="home">‹ رجوع</button>'+photo(p,"big")+'<div class="sec pd"><div class="brand">'+st.n+(p.grp?" › "+p.grp:"")+(p.cat?" › "+esc(p.cat):"")+'</div><h1>'+esc(p.name)+' - '+esc(p.descr)+'</h1><hr><div class="pp">'+(p.was>p.price?'<span class="off">-'+Math.round((1-p.price/p.was)*100)+'%</span>':'')+'<b>'+(p.price/1000)+'</b> د.أ'+(p.was>p.price?'<div class="was">قبل الخصم: '+(p.was/1000)+'</div>':'')+'</div>'+dv(p)+'<div class="ok">متوفر</div>';
+function vPd(){var p=PB(S.pid);if(!p)return vHome();var st=ST[p.store],h='<div class="box" style="margin-top:0;padding-top:0"><button class="lnk" data-a="home">‹ رجوع</button>'+photo(p,"big")+'<div class="sec pd"><div class="brand">'+st.n+(p.grp?" › "+p.grp:"")+(p.cat?" › "+esc(p.cat):"")+'</div><h1>'+esc(p.name)+' - '+esc(p.descr)+'</h1>'+rline(p)+'<hr><div class="pp">'+(p.was>p.price?'<span class="off">-'+Math.round((1-p.price/p.was)*100)+'%</span>':'')+'<b>'+(p.price/1000)+'</b> د.أ'+(p.was>p.price?'<div class="was">قبل الخصم: '+(p.was/1000)+'</div>':'')+'</div>'+dv(p)+'<div class="ok">متوفر</div><button class="lnk fv" data-a="fav" data-v="'+p.id+'">'+(S.favs[p.id]?"♥ في مفضلتك (إزالة)":"♡ أضف إلى المفضلة")+'</button>';
 if(OP(p).length)h+='<div><b>'+OL(p)+':</b></div><div class="chips">'+OP(p).map(function(o){return '<button data-a="opt" data-v="'+o+'" aria-pressed="'+(o===S.opt)+'">'+o+'</button>'}).join("")+'</div>';
-h+='<div><b>الكمية:</b> <select data-ch="qty">'+[1,2,3,4,5,6,7,8,9,10].map(function(i){return '<option'+(i===S.qty?" selected":"")+'>'+i+'</option>'}).join("")+'</select></div><button class="bt y" data-a="addd"><span>أضف إلى السلة</span></button><button class="bt o" data-a="buy"><span>اشترِ الآن</span></button><hr><div class="info">'+(p.phys?'🚚 توصيل للعنوان أو 🏬 استلام من المتجر'+(p.sname?' ('+esc(p.sname)+')':'')+'. الدفع بالفيزا محجوز بالضمان ولا يصل البائع إلا بعد تأكيدك للاستلام.':'تسليم رقمي فوري بعد الدفع.')+'</div></div></div>';return h}
+h+='<div><b>الكمية:</b> <select data-ch="qty">'+[1,2,3,4,5,6,7,8,9,10].map(function(i){return '<option'+(i===S.qty?" selected":"")+'>'+i+'</option>'}).join("")+'</select></div><button class="bt y" data-a="addd"><span>أضف إلى السلة</span></button><button class="bt o" data-a="buy"><span>اشترِ الآن</span></button><hr><div class="info">'+(p.phys?'🚚 توصيل للعنوان أو 🏬 استلام من المتجر'+(p.sname?' ('+esc(p.sname)+')':'')+'. الدفع بالفيزا محجوز بالضمان ولا يصل البائع إلا بعد تأكيدك للاستلام.':'تسليم رقمي فوري بعد الدفع.')+'</div></div></div>';return h+vRv(p)}
 function lines(){var o=[];for(var k in S.cart){var a=k.split("|"),p=PB(a[0]);if(p&&S.cart[k]>0)o.push({k:k,p:p,opt:a[1],q:S.cart[k]})}return o}
 function count(){var n=0;for(var k in S.cart)n+=S.cart[k];return n}
 function est(){var L=lines(),g={},sub=0,sh=0;L.forEach(function(l){sub+=l.q*l.p.price;var s=g[l.p.seller]=g[l.p.seller]||{t:0,ph:0};s.t+=l.q*l.p.price;if(l.p.phys)s.ph=1});for(var k in g)if(g[k].ph&&g[k].t<50000)sh+=2000;return{L:L,sub:sub,sh:S.dm==="pick"?0:sh}}
@@ -315,7 +331,11 @@ function addCart(id,opt,q){var k=id+"|"+opt;S.cart[k]=(S.cart[k]||0)+q;save();to
 function fin(r){toast(r)||0;return refresh()}
 
 var ACT={
-open:function(id){S.pid=id;S.opt=OP(PB(id))[0]||"";S.qty=1;go("pd")},
+open:function(id){S.pid=id;S.opt=OP(PB(id))[0]||"";S.qty=1;S.rt=0;S.rtx="";go("pd");loadRv(id).catch(function(){})},
+rate:function(v){var t=$("rvt");if(t)S.rtx=t.value;S.rt=+v;render()},
+rvlogin:function(){S.am="login";S.next="";toast("سجّل دخولك ثم ارجع للمنتج");go("acc")},
+rvsend:function(){var t=$("rvt");S.rtx=t?t.value:"";if(!S.rt)throw new Error("اختر عدد النجوم أولاً");return api("POST","/api/reviews",{product:S.pid,rating:S.rt,comment:S.rtx}).then(function(){toast("شكراً، تم نشر رأيك");return Promise.all([loadRv(S.pid),loadProducts()])}).then(render)},
+rvdel:function(id){if(!confirm("حذف هذا التقييم؟"))return;return api("DELETE","/api/reviews/"+id).then(function(){if(S.rv)delete S.rv[S.pid];S.rt=0;S.rtx="";return Promise.all([loadRv(S.pid),loadProducts()])}).then(render)},
 fav:function(id){if(S.favs[id])delete S.favs[id];else S.favs[id]=1;save();render()},
 add:function(id){addCart(id,OP(PB(id))[0]||"",1)},
 addd:function(){addCart(S.pid,S.opt,S.qty)},
