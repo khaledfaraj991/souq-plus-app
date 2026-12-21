@@ -7,6 +7,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MOCK_PAY = process.env.MOCK_PAY !== '0';   // 1 = بوابة دفع تجريبية، 0 = إيقاف الفيزا (كاش فقط) إلى أن تربط بوابة حقيقية
 const COMM_BPS = 1000, AUTO_DAYS = 7, SESSION_DAYS = 30, MAX_BODY = 1.2e6;
+const AMMAN = ['وسط البلد','جبل عمان','جبل الحسين','الشميساني','عبدون','الدوار السابع','دير غبار','الصويفية','خلدا','تلاع العلي','الجبيهة','صويلح','شفا بدران','طبربور','ماركا','النزهة','الهاشمي الشمالي','أبو نصير','مرج الحمام','أم أذينة','منطقة أخرى داخل عمان'];
 const STORES = ['clothes', 'home', 'books', 'food', 'courses', 'other'];
 
 const DB = openDb(process.env, DATA);
@@ -122,7 +123,7 @@ setInterval(() => { const now = Date.now(); for (const [k, v] of tries) if (!v.s
 /* ---------- واجهة API ---------- */
 async function api(m, url, p, b, u, ip) {
   const q = url.searchParams; let mt;
-  if (p == '/api/config') return { mock: MOCK_PAY, card: MOCK_PAY, commissionPct: COMM_BPS / 100 };
+  if (p == '/api/config') return { zones: AMMAN, mock: MOCK_PAY, card: MOCK_PAY, commissionPct: COMM_BPS / 100 };
 
   if (m == 'POST' && p == '/api/register') {
     limit('reg:' + ip, 20, 36e5);
@@ -208,6 +209,7 @@ async function api(m, url, p, b, u, ip) {
       const made = [];
       // أجرة توصيل واحدة لكل السلة مهما كان عدد التجار: تُحسب على مجموع المنتجات الملموسة وتُسجَّل على أول طلب ملموس
       const physSub = Object.values(groups).reduce((a, it) => a + it.filter(l => l.phys).reduce((s2, l) => s2 + l.qty * l.price, 0), 0);
+      if (physSub > 0 && dl.mode != 'pick') { if (!AMMAN.includes(String(d.zone || ''))) throw bad('اختر منطقتك في عمان، التوصيل متوفر داخل عمان فقط حالياً'); dl.zone = String(d.zone) }
       let feeLeft = physSub > 0 && dl.mode != 'pick' ? (physSub >= 5e4 ? 0 : 2000) : 0;
       for (const sl of Object.keys(groups)) {
         const items = groups[sl], sub = items.reduce((s, l) => s + l.qty * l.price, 0), phys = items.some(l => l.phys), ship = phys ? feeLeft : 0;
@@ -299,12 +301,12 @@ async function api(m, url, p, b, u, ip) {
       let dl = {}, it = []; try { dl = JSON.parse(r.delivery || '{}') } catch (_) {} try { it = JSON.parse(r.items || '[]') } catch (_) {}
       if (!it.some(x => x.phys)) continue;
       const key = r.buyer + '|' + (dl.mode || '') + '|' + (dl.address || '') + '|' + (dl.phone || '');
-      if (!g.has(key)) g.set(key, { customer: dl.name || r.bname || '', phone: dl.phone || r.bphone || '', mode: dl.mode || 'home', address: dl.address || '', location: dl.location || '', note: dl.note || '', cash: 0, stops: [] });
+      if (!g.has(key)) g.set(key, { customer: dl.name || r.bname || '', phone: dl.phone || r.bphone || '', mode: dl.mode || 'home', zone: dl.zone || '', address: dl.address || '', location: dl.location || '', note: dl.note || '', cash: 0, stops: [] });
       const x = g.get(key);
       if (r.method == 'cash') x.cash += Number(r.total);
       x.stops.push({ order: String(r.id).slice(0, 6), store: r.sname || '', phone: r.sphone || '', status: r.status, items: it.filter(i => i.phys).map(i => i.name + ' × ' + i.qty).join('، ') });
     }
-    return { deliveries: [...g.values()] };
+    return { deliveries: [...g.values()].sort((a, b) => String(a.zone).localeCompare(String(b.zone), 'ar')) };
   }
   if (p == '/api/admin/summary') {
     adm(u);
