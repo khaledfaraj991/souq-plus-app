@@ -303,5 +303,45 @@ document.addEventListener("input",function(e){var d=e.target.dataset||{};if(d.ed
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.target.id==="lp"||e.target.id==="lw"||e.target.id==="ln")){e.preventDefault();var r=ACT.auth();if(r&&r.catch)r.catch(function(x){toast(x.message)})}});
 load();api("GET","/api/config").then(function(c){S.cfg=c;if(!c.card)S.pay="cash";render()}).catch(function(){});refresh();
 </script>
+<style>
+.inst{position:fixed;left:8px;right:8px;max-width:504px;margin:0 auto;bottom:calc(66px + env(safe-area-inset-bottom,0px));background:var(--nav);color:#fff;border:1px solid var(--ora);border-radius:12px;padding:10px 12px;display:none;align-items:center;gap:10px;z-index:7;font-size:13px;line-height:1.6;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.inst img{width:38px;height:38px;border-radius:9px;flex:none}
+.inst .tx{flex:1}.inst b{display:block;font-size:14px}
+.inst button{font:inherit;border:0;border-radius:8px;cursor:pointer}
+.inst .go{background:var(--ora);color:#131921;font-weight:700;padding:7px 12px}
+.inst .x{background:none;color:#fff;font-size:20px;padding:2px 6px;opacity:.8}
+</style>
+<script>
+(function(){
+var K='souq_install_dismissed',WEEK=6048e5;
+function st(){try{return localStorage}catch(e){return null}}
+var ls=st();
+try{if(ls&&Date.now()-Number(ls.getItem(K)||0)<WEEK)return}catch(e){}
+if(window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))return;
+var ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+var dp=null,bar=null;
+function hide(remember){if(bar)bar.style.display='none';if(remember){try{ls&&ls.setItem(K,String(Date.now()))}catch(e){}}}
+function build(){
+if(bar)return bar;
+bar=document.createElement('div');bar.className='inst';bar.setAttribute('role','region');bar.setAttribute('aria-label','تثبيت التطبيق');
+var im=document.createElement('img');im.src='/icon-192.png';im.alt='';
+var tx=document.createElement('div');tx.className='tx';
+var t=document.createElement('b');t.textContent='ثبّت سوق بلس كتطبيق';
+var d=document.createElement('span');tx.appendChild(t);tx.appendChild(d);
+var go=document.createElement('button');go.className='go';go.textContent='تثبيت';
+var x=document.createElement('button');x.className='x';x.setAttribute('aria-label','إغلاق');x.textContent='×';
+x.onclick=function(){hide(true)};
+go.onclick=function(){if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;hide(true)},function(){})}};
+bar._d=d;bar._go=go;
+bar.appendChild(im);bar.appendChild(tx);bar.appendChild(go);bar.appendChild(x);
+document.body.appendChild(bar);return bar;
+}
+function showAndroid(){var b=build();b._d.textContent='أسرع وأسهل: يفتح من الشاشة الرئيسية مثل أي تطبيق.';b._go.style.display='';b.style.display='flex'}
+function showIOS(){var b=build();b._d.textContent='اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية».';b._go.style.display='none';b.style.display='flex'}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;setTimeout(showAndroid,2500)});
+window.addEventListener('appinstalled',function(){hide(true)});
+if(ios)setTimeout(showIOS,3500);
+})();
+</script>
 </body>
 </html>
