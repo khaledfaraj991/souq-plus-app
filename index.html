@@ -115,7 +115,7 @@ label{display:block;font-size:13.5px;font-weight:700;margin:4px 0}
 .ord{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}.ord b{display:flex;justify-content:space-between}.ord small{color:var(--mute)}.ord .p{color:var(--ok);font-weight:700;font-size:13px}
 .pf{display:flex;align-items:center;gap:12px;margin:6px 0 14px}.pf .av{width:52px;height:52px;border-radius:50%;background:var(--nav2);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .tabs{position:fixed;bottom:0;left:0;right:0;max-width:520px;margin:0 auto;background:var(--bg);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
-.tabs button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:11.5px;padding:8px 0;cursor:pointer;position:relative}.tabs button span{display:block;font-size:21px}
+.tabs button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:11.5px;padding:8px 0;cursor:pointer;position:relative}.tabs button{padding:13px 0!important;color:var(--ink)!important}.tabs button .ti{display:flex;justify-content:center}.tabs button[aria-current=true]::before{content:"";position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:44px;height:4px;background:var(--ink);border-radius:0 0 4px 4px}.tabs button[aria-current=true] svg{stroke-width:2.5}
 .tabs button[aria-current=true]{color:var(--lnk);font-weight:700}
 .bdg{position:absolute;top:2px;right:50%;margin-right:-22px;background:var(--ora);color:#0f1111;font-size:11px;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center}
 .sh{position:fixed;inset:0;background:rgba(10,10,30,.55);display:none;align-items:center;justify-content:center;z-index:9;padding:20px}.sh.on{display:flex}
@@ -285,6 +285,12 @@ return h+(S.aorders.length?S.aorders.map(function(o){return oc(o,"admin")}).join
 
 var SI={clothes:"👗",home:"🏠",books:"📚",food:"🍔",courses:"🎓",other:"🎁"};
 function crow(k,g,c,label,n){return '<button class="cw" data-a="pick" data-v="'+esc(k+"|"+g+"|"+c)+'"><span>'+esc(label)+'</span><small>'+n+'</small></button>'}
+var TI={h:'<path d="M3.5 13.2 14 4.5l10.5 8.7"/><path d="M6.5 11.5V23h5.2v-6.5h4.6V23h5.2V11.5"/>',
+m:'<path d="M4.5 8h19M4.5 14h19M4.5 20h19"/>',
+f:'<path d="M14 23.2s-8.7-5.4-8.7-11.5A4.9 4.9 0 0 1 14 8.9a4.9 4.9 0 0 1 8.7 2.8c0 6.1-8.7 11.5-8.7 11.500z"/>',
+a:'<circle cx="14" cy="9.5" r="4.3"/><path d="M5.3 23c0-4.7 3.8-7.6 8.7-7.6s8.7 2.9 8.7 7.600z"/>',
+c:'<path d="M2 4.5h3.800l2.600 13.600h12.200L23.800 7.800H6.800"/><circle cx="10.500" cy="22.300" r="1.600" fill="currentColor"/><circle cx="19" cy="22.300" r="1.600" fill="currentColor"/>'};
+function tabIcon(k,n){var t=n?'<text x="15.200" y="16.800" text-anchor="middle" font-size="'+(n>9?8.500:10)+'" font-weight="700" fill="currentColor" stroke="none">'+(n>99?"99+":n)+'</text>':"";return '<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+TI[k]+t+'</svg>'}
 function vCats(){var h='<div class="box"><h2>تسوّق حسب القسم</h2><div class="cl">';
 Object.keys(ST).forEach(function(k){var L=S.P.filter(function(p){return p.store===k}),im=L.filter(function(p){return p.hasImg})[0],open=S.cx===k;
 h+='<div class="cr"><button class="ch" data-a="cx" data-v="'+k+'" aria-expanded="'+open+'"><span class="ct">'+(im?'<img alt="" src="'+__img(im.id)+'">':'<span class="em">'+SI[k]+'</span>')+'</span><b>'+esc(ST[k].n)+'</b><i class="cv"></i></button>';
@@ -298,8 +304,8 @@ h+='</div>'});
 return h+'</div></div>'}
 function render(){var v=S.view,h="";$("stores").innerHTML=Object.keys(ST).map(function(k){return '<button data-a="store" data-v="'+k+'" aria-pressed="'+(k===S.store)+'">'+ST[k].n+'</button>'}).join("");
 h=v==="home"?vHome():v==="cats"?vCats():v==="search"?vSearch():v==="favs"?vFavs():v==="pd"?vPd():v==="cart"?vCart():v==="checkout"?vCheckout():v==="mer"?vMer():v==="add"?vAdd():v==="adm"?vAdm():vAcc();
-$("main").innerHTML=h;document.body.dataset.lx=S.lx;var n=count(),T=[["home","🏠","الرئيسية"],["cats","☰","الأقسام"],["favs","♡","المفضلة"],["cart","🛒","السلة"],["acc","👤","حسابي"]];
-$("tabs").innerHTML=T.map(function(t){var on=v===t[0]||(t[0]==="acc"&&(v==="mer"||v==="add"||v==="adm"))||(t[0]==="home"&&(v==="search"||v==="pd"))||(t[0]==="cart"&&v==="checkout");return '<button data-a="tab" data-v="'+t[0]+'"'+(on?' aria-current="true"':"")+'><span>'+t[1]+'</span>'+t[2]+(t[0]==="cart"&&n?'<b class="bdg">'+n+'</b>':"")+'</button>'}).join("");
+$("main").innerHTML=h;document.body.dataset.lx=S.lx;var n=count(),T=[["home","h","الرئيسية"],["cats","m","الأقسام"],["favs","f","المفضلة"],["cart","c","السلة"],["acc","a","حسابي"]];
+$("tabs").innerHTML=T.map(function(t){var on=v===t[0]||(t[0]==="acc"&&(v==="mer"||v==="add"||v==="adm"))||(t[0]==="home"&&(v==="search"||v==="pd"))||(t[0]==="cart"&&v==="checkout");return '<button data-a="tab" data-v="'+t[0]+'"'+(on?' aria-current="true"':"")+' aria-label="'+t[2]+'"><span class="ti">'+tabIcon(t[1],t[0]==="cart"?n:0)+'</span></button>'}).join("");
 var u=S.nots.filter(function(x){return x.ts>S.seen}).length;$("bb").textContent=u;$("bb").style.display=u?"flex":"none";
 if(S.view==="add")wireAdd()}
 
