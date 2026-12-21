@@ -265,6 +265,8 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x'), p = url.pathname, m = req.method, ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     if (m == 'GET' && (p == '/' || p == '/index.html')) return send(res, 200, fs.readFileSync(INDEX), 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
+    const ASSETS = { '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], '/icon-192.png': ['icon-192.png', 'image/png'], '/icon-512.png': ['icon-512.png', 'image/png'], '/apple-touch-icon.png': ['apple-touch-icon.png', 'image/png'] };
+    if (m == 'GET' && ASSETS[p]) return send(res, 200, fs.readFileSync(path.join(__dirname, 'assets', ASSETS[p][0])), ASSETS[p][1], { 'Cache-Control': 'public, max-age=86400' });
     let mt;
     if (m == 'GET' && (mt = /^\/img\/([\w-]+)$/.exec(p))) {
       const r = await one('SELECT image FROM products WHERE id=?', mt[1]), x = r && r.image && /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(r.image);
