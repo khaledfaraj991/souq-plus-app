@@ -32,6 +32,17 @@ body{max-width:520px;margin:0 auto;padding-bottom:calc(72px + env(safe-area-inse
 .sub2{background:var(--nav2);display:flex;gap:4px;overflow-x:auto;padding:0 8px}
 .sub2 button{flex:none;background:none;border:0;border-bottom:3px solid transparent;color:#e3e6e6;font:inherit;font-size:14px;padding:9px 12px;cursor:pointer}
 .sub2 button[aria-pressed=true]{border-color:var(--ora);color:#fff;font-weight:700}
+.cl{padding:0 14px;display:flex;flex-direction:column;gap:10px}
+.cr{border:1.5px solid var(--ink);border-radius:16px;overflow:hidden;background:var(--bg)}
+.ch{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;text-align:start;cursor:pointer;padding:0 14px 0 0}
+.ct{width:76px;height:70px;flex:none;background:var(--ph);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ct img{width:100%;height:100%;object-fit:cover}.ct .em{font-size:34px}
+.ch b{flex:1;font-weight:500}
+.cv{width:10px;height:10px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);margin:-4px 4px 0 6px;transition:transform .2s}
+.ch[aria-expanded=true] .cv{transform:rotate(225deg);margin-top:4px}
+.cs{border-top:1px solid var(--line)}
+.cw{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;font-size:15px;padding:13px 16px;cursor:pointer;text-align:start}
+.cw:last-child{border-bottom:0}.cw small{color:var(--mute)}
 .hero{margin:0;padding:22px 18px;background:linear-gradient(120deg,#232f3e,#37475a 60%,#485769);color:#fff}
 .hero b{font-size:21px;display:block;margin-bottom:4px}.hero span{font-size:14px;color:#dfe5e5}
 .box{background:var(--bg);margin:8px 0;padding:12px 0}
@@ -149,7 +160,7 @@ var CATS={clothes:["ملابس","أحذية","إكسسوارات"],home:["مطب
 function OP(p){if(p.store==="clothes"){if(p.cat==="أحذية")return p.grp==="أطفال"?["27","29","31","33","35"]:["38","39","40","41","42","43","44"];if(p.cat==="إكسسوارات")return[];return p.grp==="أطفال"?["2-3 سنوات","4-5 سنوات","6-8 سنوات","9-12 سنة"]:["S","M","L","XL"]}return p.store==="food"?["عادي","حار","بدون بصل"]:[]}
 function OL(p){return p.store==="food"?"التحضير":OP(p).length?"المقاس":""}
 var SL={PENDING:"بانتظار الدفع",FUNDED:"مدفوع — بانتظار الشحن",SHIPPED:"تم الشحن",RELEASED:"تم الاستلام والتسوية",DISPUTED:"نزاع مفتوح",REFUNDED:"أُعيد المبلغ"},SI={PENDING:0,FUNDED:1,SHIPPED:2,RELEASED:3,DISPUTED:2,REFUNDED:-1},TL=["بانتظار الدفع","مدفوع ومحجوز","تم الشحن","تم الاستلام"];
-var S={store:"clothes",view:"home",cat:"الكل",pid:"",qty:1,opt:"",lay:"grid",grp:"الكل",af:{},ed:{},src:null,next:"",back:"mer",lx:"gold",sort:"n",pay:"card",dm:"home",loc:"",cart:{},favs:{},user:null,tok:"",P:[],map:{},orders:[],sorders:[],aorders:[],adm:null,mers:[],nots:[],seen:0,cfg:{mock:true,card:true,commissionPct:10},am:"login",f:{},tmp:""};
+var S={cx:"",store:"clothes",view:"home",cat:"الكل",pid:"",qty:1,opt:"",lay:"grid",grp:"الكل",af:{},ed:{},src:null,next:"",back:"mer",lx:"gold",sort:"n",pay:"card",dm:"home",loc:"",cart:{},favs:{},user:null,tok:"",P:[],map:{},orders:[],sorders:[],aorders:[],adm:null,mers:[],nots:[],seen:0,cfg:{mock:true,card:true,commissionPct:10},am:"login",f:{},tmp:""};
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function M(f){return (f/1000)+" د.أ"}
@@ -243,9 +254,22 @@ function vAdm(){if(!S.user||!S.user.admin)return vAcc();var a=S.adm||{ledger:[],
 var h='<div class="box" style="margin-top:0"><div class="sec"><button class="lnk" data-a="tab" data-v="acc" style="padding:0 0 8px">‹ رجوع</button><h2 style="padding:0 0 8px">لوحة المسؤول</h2><div class="grid" style="margin-bottom:12px">'+[["أرباح المنصة (العمولة)",M(b("platform:commission"))],["محجوز بالضمان",M(b("escrow"))],["طلبات مكتملة",cn("RELEASED")],["نزاعات مفتوحة",cn("DISPUTED")],["تحويلات معلّقة",a.pendingPayouts]].map(function(x){return '<div class="card" style="cursor:default;text-align:center"><div class="dv">'+x[0]+'</div><b style="font-size:18px">'+x[1]+'</b></div>'}).join("")+'</div><button class="bt y" data-a="addv" data-v="adm" style="justify-content:center;margin:0 0 12px">➕ إضافة منتج</button><button class="bt g" data-a="deldemo" style="justify-content:center;margin:0 0 12px">🗑️ حذف المنتجات التجريبية</button><h2 style="padding:0 0 6px">حسابات التجار</h2><div class="info" style="margin-bottom:6px">أنشئ اسم مستخدم وكلمة سر وأعطِهما للتاجر ليدخل ويرفع منتجاته.</div><label>اسم المستخدم (إنجليزي)</label><input class="f" id="mu" autocapitalize="none" autocomplete="off" placeholder="مثال: ahmad_store"><label>كلمة السر (٦ أحرف على الأقل)</label><input class="f" id="mp" autocomplete="off"><label>اسم المتجر</label><input class="f" id="ms" autocomplete="off" placeholder="يظهر للزبون"><button class="bt y" data-a="newmer" style="justify-content:center">إنشاء حساب تاجر</button>'+(S.mers.length?S.mers.map(function(m){return '<div class="it"><div class="t"><b>'+esc(m.username)+'</b><small>'+esc(m.store_name||"-")+'</small><button class="bt g" data-a="rpw" data-v="'+m.id+'" style="padding:6px 14px">🔑 كلمة سر جديدة</button></div></div>'}).join(""):'<div class="info">لا يوجد تجار بعد.</div>')+'<h2 style="padding:14px 0 6px">كل المنتجات ('+S.P.length+')</h2>'+S.P.map(prow).join("")+'<h2 style="padding:14px 0 6px">كل الطلبات</h2>';
 return h+(S.aorders.length?S.aorders.map(function(o){return oc(o,"admin")}).join(""):'<div class="empty" style="padding:20px">لا توجد طلبات.</div>')+'</div></div>'}
 
+var SI={clothes:"👗",home:"🏠",books:"📚",food:"🍔",courses:"🎓",other:"🎁"};
+function crow(k,g,c,label,n){return '<button class="cw" data-a="pick" data-v="'+esc(k+"|"+g+"|"+c)+'"><span>'+esc(label)+'</span><small>'+n+'</small></button>'}
+function vCats(){var h='<div class="box"><h2>تسوّق حسب القسم</h2><div class="cl">';
+Object.keys(ST).forEach(function(k){var L=S.P.filter(function(p){return p.store===k}),im=L.filter(function(p){return p.hasImg})[0],open=S.cx===k;
+h+='<div class="cr"><button class="ch" data-a="cx" data-v="'+k+'" aria-expanded="'+open+'"><span class="ct">'+(im?'<img alt="" src="'+__img(im.id)+'">':'<span class="em">'+SI[k]+'</span>')+'</span><b>'+esc(ST[k].n)+'</b><i class="cv"></i></button>';
+if(open){h+='<div class="cs">'+crow(k,"الكل","الكل","كل "+ST[k].n,L.length);
+if(k==="clothes")["رجالي","ستاتي","أطفال"].forEach(function(g){h+=crow(k,g,"الكل",g,L.filter(function(p){return!p.grp||p.grp===g}).length)});
+var m={},o=[];L.forEach(function(p){if(!m[p.cat]){m[p.cat]=0;o.push(p.cat)}m[p.cat]++});
+o.forEach(function(c){h+=crow(k,"الكل",c,c,m[c])});
+if(!L.length)h+='<div class="empty" style="padding:10px">لا توجد منتجات بعد.</div>';
+h+='</div>'}
+h+='</div>'});
+return h+'</div></div>'}
 function render(){var v=S.view,h="";$("stores").innerHTML=Object.keys(ST).map(function(k){return '<button data-a="store" data-v="'+k+'" aria-pressed="'+(k===S.store)+'">'+ST[k].n+'</button>'}).join("");
-h=v==="home"?vHome():v==="search"?vSearch():v==="favs"?vFavs():v==="pd"?vPd():v==="cart"?vCart():v==="checkout"?vCheckout():v==="mer"?vMer():v==="add"?vAdd():v==="adm"?vAdm():vAcc();
-$("main").innerHTML=h;document.body.dataset.lx=S.lx;var n=count(),T=[["home","🏠","الرئيسية"],["favs","♡","المفضلة"],["cart","🛒","السلة"],["acc","👤","حسابي"]];
+h=v==="home"?vHome():v==="cats"?vCats():v==="search"?vSearch():v==="favs"?vFavs():v==="pd"?vPd():v==="cart"?vCart():v==="checkout"?vCheckout():v==="mer"?vMer():v==="add"?vAdd():v==="adm"?vAdm():vAcc();
+$("main").innerHTML=h;document.body.dataset.lx=S.lx;var n=count(),T=[["home","🏠","الرئيسية"],["cats","☰","الأقسام"],["favs","♡","المفضلة"],["cart","🛒","السلة"],["acc","👤","حسابي"]];
 $("tabs").innerHTML=T.map(function(t){var on=v===t[0]||(t[0]==="acc"&&(v==="mer"||v==="add"||v==="adm"))||(t[0]==="home"&&(v==="search"||v==="pd"))||(t[0]==="cart"&&v==="checkout");return '<button data-a="tab" data-v="'+t[0]+'"'+(on?' aria-current="true"':"")+'><span>'+t[1]+'</span>'+t[2]+(t[0]==="cart"&&n?'<b class="bdg">'+n+'</b>':"")+'</button>'}).join("");
 var u=S.nots.filter(function(x){return x.ts>S.seen}).length;$("bb").textContent=u;$("bb").style.display=u?"flex":"none";
 if(S.view==="add")wireAdd()}
@@ -263,6 +287,7 @@ fav:function(id){if(S.favs[id])delete S.favs[id];else S.favs[id]=1;save();render
 add:function(id){addCart(id,OP(PB(id))[0]||"",1)},
 addd:function(){addCart(S.pid,S.opt,S.qty)},
 buy:function(){if(!S.user){S.am="login";S.next="checkout"}addCart(S.pid,S.opt,S.qty);go("checkout")},
+cx:function(k){S.cx=S.cx===k?"":k;render()},pick:function(v){var i=v.indexOf("|"),j=v.indexOf("|",i+1);S.store=v.slice(0,i);S.grp=v.slice(i+1,j);S.cat=v.slice(j+1);$("q").value="";go("home")},
 store:function(k){S.store=k;S.cat="الكل";S.grp="الكل";$("q").value="";go("home")},
 cat:function(c){S.cat=c;render()},grp:function(g){S.grp=g;render()},lay:function(v){S.lay=v;save();render()},lx:function(v){S.lx=v;save();document.querySelectorAll("[data-a=lx]").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===v)});if(S.src)drawEd()},rot:function(){S.ed.rot=(S.ed.rot+90)%360;drawEd()},flip:function(){S.ed.flip=S.ed.flip?0:1;drawEd()},rst:function(){S.ed=edDef();document.querySelectorAll("[data-ed]").forEach(function(s){s.value=S.ed[s.dataset.ed]});drawEd()},rmimg:function(){S.src=null;$("aed").style.display="none"},eye:function(){var w=$("lw");w.type=w.type==="password"?"text":"password"},
 opt:function(v){S.opt=v;render()},home:function(){go("home")},
