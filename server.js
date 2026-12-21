@@ -1,5 +1,5 @@
 'use strict';
-/* سوق بلس — خادم بدون أي مكتبات خارجية. يحتاج Node.js 22.5 أو أحدث (يستخدم SQLite المدمج). */
+/* خياري — خادم بدون أي مكتبات خارجية. يحتاج Node.js 22.5 أو أحدث (يستخدم SQLite المدمج). */
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { AsyncLocalStorage } = require('async_hooks'), { openDb } = require('./db');
 
@@ -53,7 +53,7 @@ const split = (total, ship) => { const c = Math.round((total - (ship || 0)) * CO
 function emo(s, c) { return ({ 'أحذية': '👟', 'إكسسوارات': '🕶️', 'ملابس': '👕', 'كتب': '📚', 'قرطاسية': '✏️', 'مطبخ': '🍳', 'تنظيف': '🧽', 'مفروشات': '🛏️', 'ديكور': '🏺', 'أجهزة منزلية': '🔌' })[c] || ({ home: '🏠', books: '📚', food: '🍽️', courses: '🎓', clothes: '👕' })[s] || '📦' }
 
 /* ---------- المستخدمون والجلسات ---------- */
-async function sinfo(id) { const u = await one('SELECT name,store_name FROM users WHERE id=?', id); return u ? { name: u.store_name || u.name } : { name: 'سوق بلس' } }
+async function sinfo(id) { const u = await one('SELECT name,store_name FROM users WHERE id=?', id); return u ? { name: u.store_name || u.name } : { name: 'خياري' } }
 function pub(u) { return { id: u.id, name: u.name, phone: u.phone || '', username: u.username || '', admin: !!u.admin, merchant: !!(u.merchant || u.admin), payout_to: u.payout_to || '', store_name: u.store_name || '' } }
 function auth(u) { if (!u) throw bad('سجّل الدخول أولاً', 401); return u }
 function adm(u) { if (!auth(u).admin) throw bad('للمسؤول فقط', 403) }
@@ -147,7 +147,7 @@ async function api(m, url, p, b, u, ip) {
     return { user: pub(await one('SELECT * FROM users WHERE id=?', u.id)) };
   }
   if (m == 'GET' && p == '/api/products') {
-    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,(p.image IS NOT NULL) AS hasImg,COALESCE(NULLIF(u.store_name,''),u.name,'سوق بلس') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller ORDER BY p.created DESC, p.rowid DESC")).map(x => Object.assign(x, { hasImg: !!x.hasImg })) };
+    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,(p.image IS NOT NULL) AS hasImg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller ORDER BY p.created DESC, p.rowid DESC")).map(x => Object.assign(x, { hasImg: !!x.hasImg })) };
   }
   if (m == 'POST' && p == '/api/products') {
     mrc(u);
@@ -295,6 +295,6 @@ const server = http.createServer(async (req, res) => {
 });
 init().then(() => {
   autoRelease().catch(e => console.error('auto-release', e.message)); setInterval(() => autoRelease().catch(e => console.error('auto-release', e.message)), 36e5).unref();
-  server.listen(PORT, () => console.log('سوق بلس يعمل على المنفذ ' + PORT + ' | قاعدة البيانات: ' + (DB.kind == 'turso' ? 'Turso (سحابية)' : path.join(DATA, 'souq.db')) + ' | الدفع التجريبي: ' + (MOCK_PAY ? 'مفعّل' : 'متوقف (كاش فقط)')));
+  server.listen(PORT, () => console.log('خياري يعمل على المنفذ ' + PORT + ' | قاعدة البيانات: ' + (DB.kind == 'turso' ? 'Turso (سحابية)' : path.join(DATA, 'souq.db')) + ' | الدفع التجريبي: ' + (MOCK_PAY ? 'مفعّل' : 'متوقف (كاش فقط)')));
 }).catch(e => { console.error('فشل تجهيز قاعدة البيانات:', e.message); process.exit(1) });
 process.on('SIGTERM', () => { server.close(() => process.exit(0)) });

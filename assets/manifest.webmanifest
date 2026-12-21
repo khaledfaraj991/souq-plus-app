@@ -1,12 +1,12 @@
 {
-  "name": "سوق بلس",
-  "short_name": "سوق بلس",
+  "name": "خياري",
+  "short_name": "خياري",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#131921",
+  "background_color": "#ffffff",
   "theme_color": "#131921",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },

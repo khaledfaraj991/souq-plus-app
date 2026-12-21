@@ -2,12 +2,11 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>سوق بلس</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2260%22%20height%3D%2260%22%20rx%3D%2217%22%20fill%3D%22%23ffa41c%22/%3E%3Cpath%20d%3D%22M25%2027v-5a7%207%200%200%201%2014%200v5%22%20fill%3D%22none%22%20stroke%3D%22%23131921%22%20stroke-width%3D%223.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M17.5%2027h29l2%2023a4%204%200%200%201-4%204.4h-24a4%204%200%200%201-4-4.4z%22%20fill%3D%22%23131921%22/%3E%3Cpath%20d%3D%22M32%2034v13M25.5%2040.5h13%22%20stroke%3D%22%23ffa41c%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E">
+<title>خياري</title>
 <meta name="theme-color" content="#131921">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="سوق بلس">
+<meta name="apple-mobile-web-app-title" content="خياري">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -137,7 +136,7 @@ body[data-lx=royal]{--lx1:#1b1038;--lx2:#4a2a7a;--lxa:#e0b84f}
 </style>
 </head>
 <body>
-<div class="top"><div class="r1"><div class="logo"><svg class="lg" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="17" fill="#ffa41c"/><path d="M25 27v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#131921" stroke-width="3.6" stroke-linecap="round"/><path d="M17.5 27h29l2 23a4 4 0 0 1-4 4.4h-24a4 4 0 0 1-4-4.4z" fill="#131921"/><path d="M32 34v13M25.5 40.5h13" stroke="#ffa41c" stroke-width="4" stroke-linecap="round"/></svg><span>سوق <i>بلس</i></span></div><div class="sbox"><input id="q" placeholder="ابحث في المتجر" autocomplete="off" aria-label="بحث"><span>🔍</span></div><button class="bell" id="bell" data-a="bell" aria-label="الإشعارات">🔔<b id="bb"></b></button></div><div class="loc">📍 الدفع بالفيزا محجوز بالضمان حتى تؤكد الاستلام</div></div>
+<div class="top"><div class="r1"><div class="logo"><img class="lg" src="/icon-192.png" alt="" style="border-radius:8px"><span>خياري</span></div><div class="sbox"><input id="q" placeholder="ابحث في المتجر" autocomplete="off" aria-label="بحث"><span>🔍</span></div><button class="bell" id="bell" data-a="bell" aria-label="الإشعارات">🔔<b id="bb"></b></button></div><div class="loc">📍 الدفع بالفيزا محجوز بالضمان حتى تؤكد الاستلام</div></div>
 <div class="sub2" id="stores"></div>
 <div id="main"></div>
 <nav class="tabs" id="tabs"></nav>
@@ -232,7 +231,7 @@ var h='<div class="box" style="margin-top:0"><div class="sec"><h2 style="padding
 if(phys)h+='<label>طريقة الاستلام</label><div class="pay"><button data-a="dm" data-v="home" aria-pressed="'+(S.dm!=="pick")+'">🚚 توصيل للعنوان</button><button data-a="dm" data-v="pick" aria-pressed="'+(S.dm==="pick")+'">🏬 استلام من المتجر (مجاناً)</button></div>'+(S.dm!=="pick"?'<label>عنوان التوصيل</label><textarea class="f" id="ca" rows="2">'+esc(f.ca||"")+'</textarea><button class="bt g" data-a="loc">'+(S.loc?"📍 تم تحديد موقعك ✓ (اضغط للتحديث)":"📍 مشاركة موقعي الحالي")+'</button>':pickInfo())+'<label>ملاحظات للبائع</label><input class="f" id="nt" value="'+esc(f.nt||"")+'">';
 h+='<label>طريقة الدفع</label><div class="pay">'+(S.cfg.card?'<button data-a="pm" data-v="card" aria-pressed="'+(S.pay==="card")+'">💳 فيزا (ضمان)</button>':"")+'<button data-a="pm" data-v="cash" aria-pressed="'+(S.pay==="cash")+'">💵 كاش عند الاستلام</button></div><div class="info">'+(S.pay==="card"?"يُحجز المبلغ بالضمان ولا يُحوَّل للبائع إلا بعد تأكيدك الاستلام.":"تدفع للبائع عند الاستلام، وتُسجَّل عمولة المنصة على البائع.")+'</div>';
 h+='<div class="ln"><span>المجموع</span><span>'+M(t.sub)+'</span></div><div class="ln"><span>التوصيل (تقدير)</span><span>'+(t.sh?M(t.sh):"مجاني")+'</span></div><div class="ln t"><span>الإجمالي</span><span>'+M(t.sub+t.sh)+'</span></div><button class="bt y" data-a="place"><span>تأكيد الطلب</span></button><button class="bt g" data-a="tab" data-v="cart">رجوع للسلة</button></div></div>';return h}
-function vLogin(){var r=S.am==="register",f=S.f||{};return '<div class="box" style="margin-top:0"><div class="sec"><h2 style="padding:0 0 4px">'+(S.next?"سجّل دخولك لإكمال طلبك":"أهلاً بك في سوق بلس")+'</h2><div class="info" style="margin-bottom:8px">'+(S.next?"سلتك محفوظة، وسنكمل الطلب فور دخولك.":"ادخل برقم جوالك وكلمة السر لتتابع طلباتك.")+'</div><div class="pay"><button data-a="am" data-v="login" aria-pressed="'+!r+'">دخول</button><button data-a="am" data-v="register" aria-pressed="'+r+'">حساب جديد</button></div>'+(r?'<label>الاسم</label><input class="f" id="ln" autocomplete="name">':"")+'<label>'+(r?"رقم الجوال":"رقم الجوال أو اسم المستخدم (للتاجر والمسؤول)")+'</label><input class="f" id="lp" type="text" autocapitalize="none" autocomplete="username" placeholder="'+(r?"07XXXXXXXX":"07XXXXXXXX أو اسم المستخدم")+'"><label>كلمة السر'+(r?" (٦ أحرف على الأقل)":"")+'</label><input class="f" id="lw" type="password" autocomplete="'+(r?"new-password":"current-password")+'"><button class="lnk" data-a="eye" style="padding:4px 0">👁 إظهار / إخفاء كلمة السر</button><button class="bt y" data-a="auth"><span>'+(r?"إنشاء الحساب ومتابعة":"دخول ومتابعة")+'</span></button></div></div>'}
+function vLogin(){var r=S.am==="register",f=S.f||{};return '<div class="box" style="margin-top:0"><div class="sec"><h2 style="padding:0 0 4px">'+(S.next?"سجّل دخولك لإكمال طلبك":"أهلاً بك في خياري")+'</h2><div class="info" style="margin-bottom:8px">'+(S.next?"سلتك محفوظة، وسنكمل الطلب فور دخولك.":"ادخل برقم جوالك وكلمة السر لتتابع طلباتك.")+'</div><div class="pay"><button data-a="am" data-v="login" aria-pressed="'+!r+'">دخول</button><button data-a="am" data-v="register" aria-pressed="'+r+'">حساب جديد</button></div>'+(r?'<label>الاسم</label><input class="f" id="ln" autocomplete="name">':"")+'<label>'+(r?"رقم الجوال":"رقم الجوال أو اسم المستخدم (للتاجر والمسؤول)")+'</label><input class="f" id="lp" type="text" autocapitalize="none" autocomplete="username" placeholder="'+(r?"07XXXXXXXX":"07XXXXXXXX أو اسم المستخدم")+'"><label>كلمة السر'+(r?" (٦ أحرف على الأقل)":"")+'</label><input class="f" id="lw" type="password" autocomplete="'+(r?"new-password":"current-password")+'"><button class="lnk" data-a="eye" style="padding:4px 0">👁 إظهار / إخفاء كلمة السر</button><button class="bt y" data-a="auth"><span>'+(r?"إنشاء الحساب ومتابعة":"دخول ومتابعة")+'</span></button></div></div>'}
 function pickInfo(){var seen={},h="";lines().forEach(function(l){var p=l.p;if(!p.phys||seen[p.seller])return;seen[p.seller]=1;h+='<div>🏬 '+esc(p.sname||"المتجر")+': سيتواصل معك البائع لتحديد مكان الاستلام</div>'});return '<div class="info">ستستلم طلبك من:'+h+'</div>'}
 function vAcc(){if(!S.user){return vLogin()}
 var u=S.user,h='<div class="box" style="margin-top:0"><div class="sec"><div class="pf"><div class="av">'+esc(u.name.charAt(0))+'</div><div><b>أهلاً '+esc(u.name)+'</b><div class="info">'+esc(u.phone||u.username)+(u.admin?" · مسؤول المنصة":u.merchant?" · تاجر":"")+'</div></div></div>'+(u.merchant?'<button class="bt o" data-a="mer">🧾 لوحة التاجر</button>':"")+(u.admin?'<button class="bt o" data-a="adm">🏦 لوحة المسؤول</button>':"")+'<h2 style="padding:14px 0 8px">طلباتك</h2>';
@@ -388,7 +387,7 @@ if(bar)return bar;
 bar=document.createElement('div');bar.className='inst';bar.setAttribute('role','region');bar.setAttribute('aria-label','تثبيت التطبيق');
 var im=document.createElement('img');im.src='/icon-192.png';im.alt='';
 var tx=document.createElement('div');tx.className='tx';
-var t=document.createElement('b');t.textContent='ثبّت سوق بلس كتطبيق';
+var t=document.createElement('b');t.textContent='ثبّت خياري كتطبيق';
 var d=document.createElement('span');tx.appendChild(t);tx.appendChild(d);
 var go=document.createElement('button');go.className='go';go.textContent='تثبيت';
 var x=document.createElement('button');x.className='x';x.setAttribute('aria-label','إغلاق');x.textContent='×';
