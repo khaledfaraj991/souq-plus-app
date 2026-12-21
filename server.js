@@ -242,6 +242,12 @@ async function api(m, url, p, b, u, ip) {
     auth(u);
     return { notifications: await all('SELECT * FROM events WHERE who=? OR who=? OR (?=1 AND who=?) ORDER BY id DESC LIMIT 60', 'buyer:' + u.id, 'seller:' + u.id, u.admin ? 1 : 0, 'admin') };
   }
+  if (m == 'DELETE' && p == '/api/admin/demo-products') {
+    adm(u);
+    const n = (await one("SELECT COUNT(*) AS n FROM products WHERE seller='demo'")).n;
+    await run("DELETE FROM products WHERE seller='demo'");
+    return { deleted: n };
+  }
   if (p == '/api/admin/summary') {
     adm(u);
     return { ledger: await all('SELECT account,SUM(amount) AS balance FROM ledger GROUP BY account'), counts: await all('SELECT status,COUNT(*) AS n FROM orders GROUP BY status'), pendingPayouts: (await one("SELECT COUNT(*) AS n FROM payouts WHERE status='PENDING'")).n };
