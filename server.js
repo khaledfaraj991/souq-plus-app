@@ -16,7 +16,7 @@ const SCHEMA = [
 "CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)",
 "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT UNIQUE, username TEXT UNIQUE,\n  salt TEXT NOT NULL, pw TEXT NOT NULL, payout_to TEXT DEFAULT '', store_name TEXT DEFAULT '',\n  admin INTEGER DEFAULT 0, merchant INTEGER DEFAULT 0, created INTEGER)",
 "CREATE TABLE IF NOT EXISTS sessions(th TEXT PRIMARY KEY, user_id TEXT NOT NULL, created INTEGER)",
-"CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY, seller TEXT NOT NULL, store TEXT, name TEXT, descr TEXT, cat TEXT,\n  price INTEGER, was INTEGER DEFAULT 0, emoji TEXT, phys INTEGER, grp TEXT DEFAULT '', image TEXT, created INTEGER)",
+"CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY, seller TEXT NOT NULL, store TEXT, name TEXT, descr TEXT, cat TEXT,\n  price INTEGER, was INTEGER DEFAULT 0, emoji TEXT, phys INTEGER, grp TEXT DEFAULT '', image TEXT, created INTEGER, stock INTEGER)",
 "CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, buyer TEXT, seller TEXT, items TEXT, delivery TEXT, total INTEGER,\n  shipping INTEGER, status TEXT, pay_ref TEXT, method TEXT, created INTEGER, shipped_at INTEGER, received_at INTEGER, released_at INTEGER)",
 "CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, account TEXT, amount INTEGER, kind TEXT, ts INTEGER,\n  UNIQUE(order_id, account, kind))",
 "CREATE TABLE IF NOT EXISTS payouts(id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, seller TEXT, amount INTEGER, status TEXT, ref TEXT)",
@@ -107,6 +107,7 @@ async function seed() {
 const DEMO50 = [["clothes", "قميص رسمي أزرق", "ياقة كلاسيك", 16, "👔", "ملابس", 0, "رجالي"], ["clothes", "بلوزة صيفية", "قماش خفيف", 13, "👚", "ملابس", 0, "ستاتي"], ["clothes", "عباية مطرّزة", "تطريز ناعم", 55, "🥻", "ملابس", 70, "ستاتي"], ["clothes", "جوارب قطن", "٥ أزواج", 4, "🧦", "ملابس", 0, "رجالي"], ["clothes", "وشاح صوف", "ناعم ودافئ", 9, "🧣", "إكسسوارات", 0, "ستاتي"], ["clothes", "قفازات شتوية", "بطانة فرو", 6, "🧤", "إكسسوارات", 0, "رجالي"], ["clothes", "كاب رياضي", "قابل للتعديل", 7, "🧢", "إكسسوارات", 0, "رجالي"], ["clothes", "قبعة قش", "للصيف والبحر", 11, "👒", "إكسسوارات", 0, "ستاتي"], ["clothes", "حذاء كعب", "أنيق للمناسبات", 32, "👠", "أحذية", 0, "ستاتي"], ["clothes", "حذاء مسطح", "مريح طوال اليوم", 19, "🥿", "أحذية", 0, "ستاتي"], ["clothes", "حذاء رسمي جلد", "جلد طبيعي", 40, "👞", "أحذية", 50, "رجالي"], ["clothes", "شنطة يد جلد", "مع حزام كتف", 35, "👜", "إكسسوارات", 42, "ستاتي"], ["clothes", "ساعة يد", "مقاومة للماء", 48, "⌚", "إكسسوارات", 60, "رجالي"], ["home", "طقم سكاكين", "٦ قطع ستانلس", 18, "🔪", "مطبخ", 0, ""], ["home", "ركوة قهوة", "نحاس تقليدي", 12, "☕", "مطبخ", 0, ""], ["home", "إبريق شاي", "سيراميك مع غطاء", 10, "🫖", "مطبخ", 0, ""], ["home", "مقلاة غير لاصقة", "٢٨ سم", 17, "🍳", "مطبخ", 22, ""], ["home", "خلاط كهربائي", "١٥٠٠ واط", 34, "🔌", "أجهزة منزلية", 40, ""], ["home", "مصباح ليد", "إضاءة دافئة", 8, "💡", "ديكور", 0, ""], ["home", "كرسي خشب", "متين وأنيق", 45, "🪑", "عام", 55, ""], ["home", "طقم مخدات", "٤ قطع مزخرفة", 15, "🛋️", "مفروشات", 0, ""], ["home", "مرآة جدارية", "إطار ذهبي", 26, "🪞", "ديكور", 0, ""], ["home", "شموع معطرة", "٣ روائح", 9, "🕯️", "ديكور", 0, ""], ["home", "سلة غسيل", "قابلة للطي", 11, "🧺", "تنظيف", 0, ""], ["home", "سائل جلي", "ليمون ١ لتر", 3, "🧴", "تنظيف", 0, ""], ["books", "رواية تاريخية", "غلاف مقوى", 8, "📕", "كتب", 0, ""], ["books", "كتاب طبخ", "٢٠٠ وصفة", 12, "📗", "كتب", 15, ""], ["books", "أقلام رصاص", "علبة ١٢ قلم", 2, "✏️", "قرطاسية", 0, ""], ["books", "قلم حبر", "فاخر مع علبة", 6, "🖊️", "قرطاسية", 0, ""], ["books", "طقم هندسة", "مسطرة ومنقلة وفرجار", 5, "📐", "أدوات مكتبية", 0, ""], ["books", "مفكرة", "غلاف جلدي", 4, "🗒️", "أدوات مكتبية", 0, ""], ["books", "آلة حاسبة", "علمية للطلاب", 9, "🧮", "مستلزمات مدرسية", 0, ""], ["food", "كرواسون", "بالزبدة ٤ قطع", 3, "🥐", "مخبوزات", 0, ""], ["food", "خبز صاج", "طازج ١ كيلو", 1, "🥖", "مخبوزات", 0, ""], ["food", "كيكة شوكولاتة", "حجم عائلي", 15, "🍰", "حلا", 18, ""], ["food", "دونات", "٦ قطع بنكهات", 6, "🍩", "حلا", 0, ""], ["food", "بطاطا مقلية", "حصة كبيرة", 3, "🍟", "وجبات", 0, ""], ["food", "تاكو لحم", "٣ قطع", 6, "🌮", "وجبات", 0, ""], ["food", "معكرونة بالصلصة", "مع جبنة", 8, "🍝", "وجبات", 0, ""], ["food", "مسحب دجاج", "مع صوص", 8, "🍗", "وجبات", 0, ""], ["food", "مشروب غازي", "٦ علب", 4, "🥤", "مشروبات", 0, ""], ["food", "شاي أخضر", "٢٠ كيس", 3, "🍵", "مشروبات", 0, ""], ["food", "عصير فراولة", "طبيعي", 3, "🍓", "مشروبات", 0, ""], ["courses", "برمجة بايثون", "للمبتدئين", 39, "💻", "عام", 49, ""], ["courses", "تصوير بالجوال", "احترف صورك", 21, "📸", "تصميم", 0, ""], ["courses", "فرنسي للمبتدئين", "٢٠ درس", 17, "🇫🇷", "لغات", 0, ""], ["courses", "ادخار واستثمار", "خطوة بخطوة", 27, "💰", "مالية", 35, ""], ["courses", "مهارات التواصل", "للعمل والحياة", 18, "🧠", "عام", 0, ""], ["courses", "كتابة محتوى", "للسوشيال ميديا", 22, "✍️", "تسويق", 0, ""], ["other", "بالونات حفلات", "٥٠ بالون ملون", 6, "🎈", "عام", 0, ""]];
 async function init() {
   await DB.batch(SCHEMA);
+  try { await run('ALTER TABLE products ADD COLUMN stock INTEGER') } catch (_) {}
   if (!(await one("SELECT v FROM meta WHERE k='seeded'"))) await tx(async () => { await seed(); await run("INSERT INTO meta(k,v) VALUES('seeded','1')") });
   if (!(await one('SELECT 1 x FROM users WHERE admin=1'))) {
     const pw = process.env.ADMIN_PASSWORD || rnd(5), salt = rnd(8), h = await hp(pw, salt);
@@ -151,16 +152,24 @@ async function api(m, url, p, b, u, ip) {
     return { user: pub(await one('SELECT * FROM users WHERE id=?', u.id)) };
   }
   if (m == 'GET' && p == '/api/products') {
-    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller ORDER BY p.created DESC, p.rowid DESC")).map(x => Object.assign(x, { hasImg: !!x.hasImg })) };
+    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1) ORDER BY p.created DESC, p.rowid DESC", u ? u.id : '', u && u.admin ? 1 : 0)).map(x => Object.assign(x, { hasImg: !!x.hasImg })) };
   }
   if (m == 'POST' && p == '/api/products') {
     mrc(u);
     const pn = String(b.name || '').trim().slice(0, 80), price = Number(b.price), was = Number(b.was) || 0, store = b.store;
     if (!pn || !Number.isInteger(price) || price < 100 || price > 1e8 || !STORES.includes(store)) throw bad('بيانات المنتج غير صحيحة');
+    const stock = store == 'courses' ? null : Number(b.stock);
+    if (store != 'courses' && (!Number.isInteger(stock) || stock < 1 || stock > 9999)) throw bad('اكتب الكمية المتوفرة من المنتج (من 1 إلى 9999)');
     const img = typeof b.image == 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(b.image) && b.image.length < 7e5 ? b.image : null, id = uid();
-    await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,image,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, u.id, store, pn, String(b.descr || '').slice(0, 160), String(b.cat || 'عام').slice(0, 30), price, was > price ? was : 0, emo(store, b.cat), store == 'courses' ? 0 : 1, String(b.grp || '').slice(0, 12), img, Date.now());
+    await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,image,created,stock) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, u.id, store, pn, String(b.descr || '').slice(0, 160), String(b.cat || 'عام').slice(0, 30), price, was > price ? was : 0, emo(store, b.cat), store == 'courses' ? 0 : 1, String(b.grp || '').slice(0, 12), img, Date.now(), stock);
     return { id };
+  }
+  if (m == 'PUT' && (mt = /^\/api\/products\/([^/]+)\/stock$/.exec(p))) {
+    const pr = await one('SELECT seller,store FROM products WHERE id=?', mt[1]); if (!pr || (pr.seller != auth(u).id && !u.admin)) throw bad('غير مسموح', 403);
+    const n = Number(b.stock); if (pr.store == 'courses') throw bad('المنتجات الرقمية بدون كمية');
+    if (!Number.isInteger(n) || n < 0 || n > 9999) throw bad('اكتب كمية صحيحة (0 إلى 9999)');
+    await run('UPDATE products SET stock=? WHERE id=?', n, mt[1]); return { ok: true, stock: n };
   }
   if (m == 'DELETE' && (mt = /^\/api\/products\/([^/]+)$/.exec(p))) {
     const pr = await one('SELECT seller FROM products WHERE id=?', mt[1]); if (!pr || (pr.seller != auth(u).id && !u.admin)) throw bad('غير مسموح', 403);
@@ -200,12 +209,16 @@ async function api(m, url, p, b, u, ip) {
     if (!Array.isArray(b.items) || !b.items.length || b.items.length > 100) throw bad('السلة فارغة');
     const dl = { mode: d.mode == 'pick' ? 'pick' : 'home', name: String(d.name || '').slice(0, 60), phone: String(d.phone || '').slice(0, 20), address: String(d.address || '').slice(0, 200), location: String(d.location || '').slice(0, 40), note: String(d.note || '').slice(0, 200) };
     return tx(async () => {
+      const used = {};
       for (const i of b.items) {
-        const pp = await one('SELECT id,seller,name,price,phys FROM products WHERE id=?', String(i.id));
+        const pp = await one('SELECT id,seller,name,price,phys,stock FROM products WHERE id=?', String(i.id));
         if (!pp || !Number.isInteger(i.qty) || i.qty < 1 || i.qty > 50) throw bad('منتج أو كمية غير صحيحة');
         if (pp.seller == u.id) throw bad('لا يمكنك شراء منتجك');
+        used[pp.id] = (used[pp.id] || 0) + i.qty;
+        if (pp.stock !== null && pp.stock !== undefined && pp.stock < used[pp.id]) throw bad(pp.stock > 0 ? 'الكمية المتوفرة من «' + pp.name + '» هي ' + pp.stock + ' فقط' : 'نفدت كمية «' + pp.name + '»');
         (groups[pp.seller] = groups[pp.seller] || []).push({ id: pp.id, name: pp.name, qty: i.qty, price: pp.price, opt: String(i.opt || '').slice(0, 20), phys: pp.phys });
       }
+      for (const pid of Object.keys(used)) await run('UPDATE products SET stock=stock-? WHERE id=? AND stock IS NOT NULL', used[pid], pid);
       const made = [];
       // أجرة توصيل واحدة لكل السلة مهما كان عدد التجار: تُحسب على مجموع المنتجات الملموسة وتُسجَّل على أول طلب ملموس
       const physSub = Object.values(groups).reduce((a, it) => a + it.filter(l => l.phys).reduce((s2, l) => s2 + l.qty * l.price, 0), 0);
@@ -250,6 +263,7 @@ async function api(m, url, p, b, u, ip) {
       const o = await ord(mt[1]);
       if (b.outcome == 'release') return release(o.id, ['DISPUTED']);
       st(o, 'DISPUTED', 'REFUNDED'); await saveOrd(o);
+      for (const it of o.items || []) if (it.id) await run('UPDATE products SET stock=stock+? WHERE id=? AND stock IS NOT NULL', Number(it.qty) || 0, it.id);
       if (o.method == 'card') { await post(o.id, 'escrow', -o.total, 'refund'); await post(o.id, 'external:buyer', o.total, 'refund') }
       await log(o.id, 'buyer:' + o.buyer, '↩️ أُعيد مبلغ الطلب #' + o.id.slice(0, 6)); return { refunded: o.total };
     });
@@ -283,7 +297,7 @@ async function api(m, url, p, b, u, ip) {
     return tx(async () => {
       await run("DELETE FROM products WHERE seller='demo'");
       const t = Date.now();
-      for (let i = 0; i < DEMO50.length; i++) { const r = DEMO50[i]; await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', uid(), 'demo', r[0], r[1], r[2], r[5], r[3] * 1000, r[6] * 1000, r[4], r[0] == 'courses' ? 0 : 1, r[7], t - i) }
+      for (let i = 0; i < DEMO50.length; i++) { const r = DEMO50[i]; await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,created,stock) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', uid(), 'demo', r[0], r[1], r[2], r[5], r[3] * 1000, r[6] * 1000, r[4], r[0] == 'courses' ? 0 : 1, r[7], t - i, r[0] == 'courses' ? null : 20) }
       return { added: DEMO50.length };
     });
   }

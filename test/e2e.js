@@ -9,7 +9,7 @@ r=await call('POST','/api/products',{name:'x',price:5000,store:'other'},C);ck('c
 r=await call('POST','/api/admin/merchants',{username:'Shop_1',password:'abc123',store_name:'متجر أحمد'},A);ck('create merchant',r.s==200);
 r=await call('POST','/api/login',{phone:'shop_1',password:'abc123'});ck('merchant login',r.s==200&&r.d.user.merchant);const Mt=r.d.token;
 const img='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-r=await call('POST','/api/products',{name:'منتج تاجر',descr:'d',price:20000,store:'home',cat:'مطبخ',image:img},Mt);ck('merchant add product',r.s==200);const pid=r.d.id;
+r=await call('POST','/api/products',{name:'منتج تاجر',descr:'d',price:20000,store:'home',cat:'مطبخ',image:img,stock:50},Mt);ck('merchant add product',r.s==200);const pid=r.d.id;
 const ir=await fetch(B+'/img/'+pid);ck('image served',ir.status==200&&ir.headers.get('content-type')=='image/png');
 r=await call('GET','/api/products');ck('products list (seed+new)',r.d.products.length==40&&r.d.products.find(p=>p.id==pid).hasImg&&r.d.products.find(p=>p.id==pid).sname=='متجر أحمد');
 // cash order
