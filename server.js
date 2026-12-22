@@ -110,6 +110,7 @@ async function init() {
   await DB.batch(SCHEMA);
   try { await run('ALTER TABLE products ADD COLUMN stock INTEGER') } catch (_) {}
   try { await run("ALTER TABLE products ADD COLUMN colors TEXT DEFAULT ''") } catch (_) {}
+  try { await run("ALTER TABLE products ADD COLUMN approved INTEGER DEFAULT 1") } catch (_) {}
   if (!(await one("SELECT v FROM meta WHERE k='seeded'"))) await tx(async () => { await seed(); await run("INSERT INTO meta(k,v) VALUES('seeded','1')") });
   if (!(await one('SELECT 1 x FROM users WHERE admin=1'))) {
     const pw = process.env.ADMIN_PASSWORD || rnd(5), salt = rnd(8), h = await hp(pw, salt);
@@ -159,7 +160,7 @@ async function api(m, url, p, b, u, ip) {
     return { user: pub(await one('SELECT * FROM users WHERE id=?', u.id)) };
   }
   if (m == 'GET' && p == '/api/products') {
-    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,p.colors,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1) ORDER BY p.created DESC, p.rowid DESC", u ? u.id : '', u && u.admin ? 1 : 0)).map(x => Object.assign(x, { hasImg: !!x.hasImg, colors: colorsOf(x.colors) })) };
+    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,p.colors,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE (p.approved=1 OR ?=1) AND (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1) ORDER BY p.created DESC, p.rowid DESC", u && u.admin ? 1 : 0, u ? u.id : '', u && u.admin ? 1 : 0)).map(x => Object.assign(x, { hasImg: !!x.hasImg, colors: colorsOf(x.colors) })) };
   }
   if (m == 'POST' && p == '/api/products') {
     mrc(u);
@@ -170,10 +171,13 @@ async function api(m, url, p, b, u, ip) {
     const colIn = (Array.isArray(b.colors) ? b.colors : []).slice(0, 12).map(c => ({ n: String(c && c.n || '').replace(/[|]/g, '').trim().slice(0, 20), h: c && /^#[0-9a-f]{6}$/i.test(c.h) ? c.h : '#999999', img: c && typeof c.img == 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(c.img) && c.img.length < 2e5 ? c.img : null })).filter(c => c.n);
     const cols = colIn.map(c => ({ n: c.n, h: c.h, hasImg: !!c.img }));
     const img = typeof b.image == 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(b.image) && b.image.length < 7e5 ? b.image : null, id = uid();
-    await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,image,created,stock,colors) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, u.id, store, pn, String(b.descr || '').slice(0, 160), String(b.cat || 'عام').slice(0, 30), price, was > price ? was : 0, emo(store, b.cat), store == 'courses' ? 0 : 1, String(b.grp || '').slice(0, 12), img, Date.now(), stock, JSON.stringify(cols));
+    await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,image,created,stock,colors,approved) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, u.id, store, pn, String(b.descr || '').slice(0, 160), String(b.cat || 'عام').slice(0, 30), price, was > price ? was : 0, emo(store, b.cat), store == 'courses' ? 0 : 1, String(b.grp || '').slice(0, 12), img, Date.now(), stock, JSON.stringify(cols), u.admin ? 1 : 0);
     for (let ci = 0; ci < colIn.length; ci++) if (colIn[ci].img) await run('INSERT INTO color_images(product_id,idx,image) VALUES(?,?,?)', id, ci, colIn[ci].img);
-    return { id };
+    return { id, pending: !u.admin };
+  }
+  if (m == 'POST' && (mt = /^\/api\/admin\/products\/([^/]+)\/approve$/.exec(p))) {
+    adm(u); await run('UPDATE products SET approved=1 WHERE id=?', mt[1]); return { ok: true };
   }
   if (m == 'PUT' && (mt = /^\/api\/products\/([^/]+)\/stock$/.exec(p))) {
     const pr = await one('SELECT seller,store FROM products WHERE id=?', mt[1]); if (!pr || (pr.seller != auth(u).id && !u.admin)) throw bad('غير مسموح', 403);
@@ -221,8 +225,8 @@ async function api(m, url, p, b, u, ip) {
     return tx(async () => {
       const used = {};
       for (const i of b.items) {
-        const pp = await one('SELECT id,seller,name,price,phys,stock,colors FROM products WHERE id=?', String(i.id));
-        if (!pp || !Number.isInteger(i.qty) || i.qty < 1 || i.qty > 50) throw bad('منتج أو كمية غير صحيحة');
+        const pp = await one('SELECT id,seller,name,price,phys,stock,colors,approved FROM products WHERE id=?', String(i.id));
+        if (!pp || pp.approved === 0 || !Number.isInteger(i.qty) || i.qty < 1 || i.qty > 50) throw bad('منتج أو كمية غير صحيحة');
         const pcl = colorsOf(pp.colors);
         if (pcl.length && !pcl.some(c => String(i.opt || '').split(' · ').includes(c.n))) throw bad('اختر لون المنتج "' + pp.name + '" قبل الطلب');
         if (pp.seller == u.id) throw bad('لا يمكنك شراء منتجك');
@@ -349,7 +353,8 @@ async function api(m, url, p, b, u, ip) {
   if (p == '/api/admin/summary') {
     adm(u);
     const dv = await one('SELECT COUNT(*) AS devices, COALESCE(SUM(standalone),0) AS installed, COALESCE(SUM(CASE WHEN last>=? THEN 1 ELSE 0 END),0) AS active FROM devices', Date.now() - 864e5);
-    return { ledger: await all('SELECT account,SUM(amount) AS balance FROM ledger GROUP BY account'), counts: await all('SELECT status,COUNT(*) AS n FROM orders GROUP BY status'), pendingPayouts: (await one("SELECT COUNT(*) AS n FROM payouts WHERE status='PENDING'")).n, stats: { devices: Number(dv.devices), installed: Number(dv.installed), active: Number(dv.active) } };
+    const pendingProducts = await all('SELECT id,name,price,cat FROM products WHERE approved=0 ORDER BY created DESC LIMIT 50');
+    return { pendingProducts, ledger: await all('SELECT account,SUM(amount) AS balance FROM ledger GROUP BY account'), counts: await all('SELECT status,COUNT(*) AS n FROM orders GROUP BY status'), pendingPayouts: (await one("SELECT COUNT(*) AS n FROM payouts WHERE status='PENDING'")).n, stats: { devices: Number(dv.devices), installed: Number(dv.installed), active: Number(dv.active) } };
   }
   throw bad('غير موجود', 404);
 }
