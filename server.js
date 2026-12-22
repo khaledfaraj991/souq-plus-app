@@ -114,6 +114,7 @@ async function init() {
   try { await run("ALTER TABLE products ADD COLUMN approved INTEGER DEFAULT 1") } catch (_) {}
   try { await run("ALTER TABLE users ADD COLUMN staff INTEGER DEFAULT 0") } catch (_) {}
   if (!(await one("SELECT v FROM meta WHERE k='seeded'"))) await tx(async () => { await seed(); await run("INSERT INTO meta(k,v) VALUES('seeded','1')") });
+  await run("UPDATE users SET name='صاحب المنصة' WHERE admin=1 AND name='المسؤول'");
   if (!(await one('SELECT 1 x FROM users WHERE admin=1'))) {
     const pw = process.env.ADMIN_PASSWORD || rnd(5), salt = rnd(8), h = await hp(pw, salt);
     await run('INSERT INTO users(id,name,username,salt,pw,admin,merchant,created) VALUES(?,?,?,?,?,1,1,?)', uid(), 'المسؤول', 'admin', salt, h, Date.now());
