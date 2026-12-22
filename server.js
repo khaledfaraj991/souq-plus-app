@@ -126,6 +126,15 @@ const tries = new Map();
 function limit(key, max, ms) { const now = Date.now(), t = (tries.get(key) || []).filter(x => now - x < ms); if (t.length >= max) throw bad('محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة', 429); t.push(now); tries.set(key, t) }
 setInterval(() => { const now = Date.now(); for (const [k, v] of tries) if (!v.some(x => now - x < 36e5)) tries.delete(k); run('DELETE FROM sessions WHERE created<?', now - SESSION_DAYS * 864e5).catch(e => console.error('cleanup', e.message)) }, 36e5).unref();
 
+/* ---------- البانرات المجدولة ---------- */
+function amanToday() { return new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10) }
+async function readBanners() {
+  const r = await one("SELECT v FROM meta WHERE k='banners'"), all = r ? JSON.parse(r.v) : [], t = amanToday();
+  const kept = all.filter(b => !(b.to && t > b.to));
+  if (kept.length !== all.length) await run("INSERT OR REPLACE INTO meta(k,v) VALUES('banners',?)", JSON.stringify(kept));
+  return kept;
+}
+
 /* ---------- واجهة API ---------- */
 async function api(m, url, p, b, u, ip) {
   const q = url.searchParams; let mt;
@@ -291,14 +300,20 @@ async function api(m, url, p, b, u, ip) {
     });
   }
   if (m == 'GET' && p == '/api/banners') {
-    const r = await one("SELECT v FROM meta WHERE k='banners'");
-    return { banners: r ? JSON.parse(r.v) : [] };
+    const t = amanToday();
+    return { banners: (await readBanners()).filter(b => (!b.from || b.from <= t) && (!b.to || t <= b.to)) };
+  }
+  if (m == 'GET' && p == '/api/admin/banners') {
+    adm(u);
+    return { banners: await readBanners() };
   }
   if (m == 'POST' && p == '/api/admin/banners') {
     adm(u);
     const list = Array.isArray(b.banners) ? b.banners.slice(0, 4) : [];
-    const clean = list.map(x => ({ img: String(x.img || ''), link: String(x.link || '').slice(0, 300) }));
+    const dOk = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+    const clean = list.map(x => ({ img: String(x.img || ''), link: String(x.link || '').slice(0, 300), from: dOk(x.from), to: dOk(x.to) }));
     for (const x of clean) if (!/^data:image\/(jpeg|png|webp);base64,/.test(x.img)) throw bad('صورة البانر غير صالحة');
+    for (const x of clean) if (x.from && x.to && x.to < x.from) throw bad('تاريخ النهاية قبل تاريخ البداية');
     await run("INSERT OR REPLACE INTO meta(k,v) VALUES('banners',?)", JSON.stringify(clean));
     return { saved: clean.length };
   }
