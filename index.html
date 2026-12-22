@@ -353,7 +353,7 @@ m:'<path d="M4.5 8h19M4.5 14h19M4.5 20h19"/>',
 f:'<path d="M14 23.2s-8.7-5.4-8.7-11.5A4.9 4.9 0 0 1 14 8.9a4.9 4.9 0 0 1 8.7 2.8c0 6.1-8.7 11.5-8.7 11.500z"/>',
 a:'<circle cx="14" cy="9.5" r="4.3"/><path d="M5.3 23c0-4.7 3.8-7.6 8.7-7.6s8.7 2.9 8.7 7.600z"/>',
 c:'<path d="M1.5 4.5H4.8L8.2 19H21.5L24.8 9.5H7.6"/><circle cx="10.5" cy="23.5" r="1.7" fill="currentColor"/><circle cx="19" cy="23.5" r="1.7" fill="currentColor"/>'};
-function tabIcon(k,n){var t=(n===null||n===undefined)?'':'<text x="16" y="7.400" text-anchor="middle" font-size="'+(n>9?8:9.5)+'" font-weight="700" fill="currentColor" stroke="none">'+(n>99?"99+":n)+'</text>':"";return '<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+TI[k]+t+'</svg>'}
+function tabIcon(k,n){var t=(n===null||n===undefined)?'':'<text x="16" y="7.400" text-anchor="middle" font-size="'+(n>9?8:9.5)+'" font-weight="700" fill="currentColor" stroke="none">'+(n>99?"99+":n)+'</text>';return '<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+TI[k]+t+'</svg>'}
 function vCats(){var h='<div class="box"><h2>تسوّق حسب القسم</h2><div class="cl">';
 Object.keys(ST).forEach(function(k){var L=S.P.filter(function(p){return p.store===k}),im=L.filter(function(p){return p.hasImg})[0],open=S.cx===k;
 h+='<div class="cr"><button class="ch" data-a="cx" data-v="'+k+'" aria-expanded="'+open+'"><span class="ct">'+(im?'<img alt="" src="'+__img(im.id)+'">':'<span class="em">'+SI[k]+'</span>')+'</span><b>'+esc(ST[k].n)+'</b><i class="cv"></i></button>';
