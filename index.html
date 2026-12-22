@@ -62,7 +62,7 @@ body[data-lx=soft] .grid.lay-grid .card .ph{height:auto;aspect-ratio:1/1;margin-
 .cats{display:flex;gap:8px;overflow-x:auto;padding:0 14px 6px}
 .cats button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:6px 14px;border-radius:18px;cursor:pointer}
 .cats button[aria-pressed=true]{border-color:var(--lnk);color:var(--lnk);font-weight:700;background:var(--page)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;background:none}
 .card{background:var(--bg);padding:10px;cursor:pointer;display:flex;flex-direction:column}
 .card .ph{height:150px;margin-bottom:8px}
 .ttl{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:38px}
@@ -140,6 +140,7 @@ body[data-lx=royal]{--lx1:#1b1038;--lx2:#4a2a7a;--lxa:#e0b84f}
 .rv textarea{width:100%;margin:6px 0}.rvi{border-top:1px solid var(--line);padding:12px 0}.rvi p{margin:6px 0;line-height:1.7}.vf{font-size:11px;color:var(--ok);font-weight:700}
 .cam{background:none;border:0;width:40px;display:flex;align-items:center;justify-content:center;color:#565959;cursor:pointer;flex:none}.vq{display:flex;gap:12px;align-items:center;margin:8px 0 12px}.vq img{width:84px;height:84px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
 .cw{position:relative}.hb{position:absolute;top:8px;left:8px;width:36px;height:36px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;padding:0;z-index:1}.sw{display:flex;align-items:center;gap:5px;margin:4px 0}.sw i{width:16px;height:16px;border-radius:50%;border:1px solid #ccc;display:inline-block}.sw span{font-size:12px;color:#565959}
+.card .cw{position:relative;width:100%;display:block}.card .cw .ph{width:100%;height:auto;aspect-ratio:1/1;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -254,7 +255,7 @@ function dealLeft(t){var ms=t-Date.now();if(ms<=0)return "انتهى العرض"
 function flashLn(p){return '<div class="info" style="color:#b12704;font-weight:700" data-end="'+p.deal_end+'">⏱ '+dealLeft(p.deal_end)+'</div>'}
 function card(p){var has=p.was>p.price,pct=has?Math.round((1-p.price/p.was)*100):0;var pz='<div class="pz"><b>'+(p.price/1000)+'</b> د.أ'+(has?' <span class="was">'+(p.was/1000)+'</span><span class="dl">-'+pct+'%</span>':'')+'</div>';
 var fav=!!S.favs[p.id],cl=p.colors||[],sw=cl.length?'<div class="sw">'+cl.slice(0,5).map(function(c){return '<i title="'+esc(c.n)+'" style="background:'+esc(c.h)+'"></i>'}).join('')+(cl.length>5?'<span>+'+(cl.length-5)+'</span>':'')+'</div>':'';
-var heart='<button class="hb'+(fav?' on':'')+'" data-a="fav" data-v="'+p.id+'" aria-label="'+(fav?'احذف من المفضلة':'أضف إلى المفضلة')+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="'+(fav?'#d33':'none')+'" stroke="'+(fav?'#d33':'#111')+'" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9C1.2 8.7 3.4 5 7 5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.6 0 5.8 3.7 4.5 7-2 4.4-9.5 9-9.5 9z"/></svg></button>';
+var heart='<button class="hb'+(fav?' on':'')+'" data-a="fav" data-v="'+p.id+'" aria-label="'+(fav?'احذف من المفضلة':'أضف إلى المفضلة')+'"><svg viewBox="0 0 24 24" width="20" height="20" style="fill:'+(fav?'var(--ora)':'none')+';stroke:'+(fav?'var(--ora)':'#111')+'" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9C1.2 8.7 3.4 5 7 5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.6 0 5.8 3.7 4.5 7-2 4.4-9.5 9-9.5 9z"/></svg></button>';
 return '<div class="card" data-a="open" data-v="'+p.id+'"><div class="cw">'+photo(p)+heart+'</div><div class="ttl">'+esc(p.name)+' - '+esc(p.descr)+'</div>'+sw+rline(p)+(p.deal_end?flashLn(p):'')+'<div class="bot"><div>'+pz+dv(p)+'</div></div></div>'}
 function track(o){var s=SI[o.status];return '<div class="trk">'+TL.map(function(x,i){return '<div'+(s>=0&&i<=s?' class="on"':'')+'>'+x+'</div>'}).join("")+'</div>'}
 function dets(o){var d=o.delivery,a=[["الدفع",o.method==="card"?"💳 فيزا (محجوز بالضمان)":"💵 كاش عند الاستلام"],["الاستلام",d.mode==="pick"?"🏬 من المتجر":(o.items.every(function(x){return !x.phys})?"⬇️ رقمي":"🚚 توصيل")],["العميل",(d.name||"")+" "+(d.phone||"")],["العنوان",d.address],["مكان الاستلام",d.mode==="pick"&&o.pickup?(o.pickup.name+" (سيتواصل معك البائع لتحديد مكان الاستلام)"):""],["الموقع",d.location],["ملاحظات",d.note]];
