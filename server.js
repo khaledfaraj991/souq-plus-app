@@ -310,7 +310,7 @@ async function api(m, url, p, b, u, ip) {
     return tx(async () => {
       await run("DELETE FROM products WHERE seller='demo'");
       const t = Date.now();
-      for (let i = 0; i < DEMO50.length; i++) { const r = DEMO50[i]; await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,created,stock) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', uid(), 'demo', r[0], r[1], r[2], r[5], r[3] * 1000, r[6] * 1000, r[4], r[0] == 'courses' ? 0 : 1, r[7], t - i, r[0] == 'courses' ? null : 20) }
+      for (let i = 0; i < DEMO50.length; i++) { const r = DEMO50[i]; await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,created,stock,colors) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', uid(), 'demo', r[0], r[1], r[2], r[5], r[3] * 1000, r[6] * 1000, r[4], r[0] == 'courses' ? 0 : 1, r[7], t - i, r[0] == 'courses' ? null : 20, JSON.stringify(r[0] == 'clothes' ? [{ n: 'أسود', h: '#111111' }, { n: 'أبيض', h: '#f5f5f5' }, { n: 'أزرق', h: '#1e88e5' }].slice(i % 2, i % 2 + 3) : [])) }
       return { added: DEMO50.length };
     });
   }
