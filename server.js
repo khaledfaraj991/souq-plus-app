@@ -22,6 +22,7 @@ const SCHEMA = [
 "CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, account TEXT, amount INTEGER, kind TEXT, ts INTEGER,\n  UNIQUE(order_id, account, kind))",
 "CREATE TABLE IF NOT EXISTS payouts(id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, seller TEXT, amount INTEGER, status TEXT, ref TEXT)",
 "CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, who TEXT, msg TEXT, ts INTEGER)",
+"CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, first INTEGER, last INTEGER, visits INTEGER DEFAULT 0, standalone INTEGER DEFAULT 0)",
 "CREATE INDEX IF NOT EXISTS ix_orders_buyer ON orders(buyer)",
 "CREATE INDEX IF NOT EXISTS ix_orders_seller ON orders(seller)",
 "CREATE INDEX IF NOT EXISTS ix_events_who ON events(who)",
@@ -127,6 +128,11 @@ async function api(m, url, p, b, u, ip) {
   const q = url.searchParams; let mt;
   if (p == '/api/config') return { zones: AMMAN, mock: MOCK_PAY, card: MOCK_PAY, commissionPct: COMM_BPS / 100 };
 
+  if (m == 'POST' && p == '/api/ping') {
+    const id = String(b.id || '');
+    if (/^[\w-]{8,40}$/.test(id)) await run('INSERT INTO devices(id,first,last,visits,standalone) VALUES(?,?,?,1,?) ON CONFLICT(id) DO UPDATE SET last=excluded.last, visits=visits+1, standalone=MAX(standalone,excluded.standalone)', id, Date.now(), Date.now(), b.standalone ? 1 : 0);
+    return { ok: true };
+  }
   if (m == 'POST' && p == '/api/register') {
     limit('reg:' + ip, 20, 36e5);
     const name = String(b.name || '').trim().slice(0, 60), phone = dg(b.phone).replace(/\D/g, ''), pw = String(b.password || '');
@@ -342,7 +348,8 @@ async function api(m, url, p, b, u, ip) {
   }
   if (p == '/api/admin/summary') {
     adm(u);
-    return { ledger: await all('SELECT account,SUM(amount) AS balance FROM ledger GROUP BY account'), counts: await all('SELECT status,COUNT(*) AS n FROM orders GROUP BY status'), pendingPayouts: (await one("SELECT COUNT(*) AS n FROM payouts WHERE status='PENDING'")).n };
+    const dv = await one('SELECT COUNT(*) AS devices, COALESCE(SUM(standalone),0) AS installed, COALESCE(SUM(CASE WHEN last>=? THEN 1 ELSE 0 END),0) AS active FROM devices', Date.now() - 864e5);
+    return { ledger: await all('SELECT account,SUM(amount) AS balance FROM ledger GROUP BY account'), counts: await all('SELECT status,COUNT(*) AS n FROM orders GROUP BY status'), pendingPayouts: (await one("SELECT COUNT(*) AS n FROM payouts WHERE status='PENDING'")).n, stats: { devices: Number(dv.devices), installed: Number(dv.installed), active: Number(dv.active) } };
   }
   throw bad('غير موجود', 404);
 }
