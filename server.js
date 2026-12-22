@@ -14,6 +14,7 @@ const DB = openDb(process.env, DATA);
 const als = new AsyncLocalStorage();
 const SCHEMA = [
 "CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)",
+"CREATE TABLE IF NOT EXISTS color_images(product_id TEXT NOT NULL, idx INTEGER NOT NULL, image TEXT, PRIMARY KEY(product_id, idx))",
 "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT UNIQUE, username TEXT UNIQUE,\n  salt TEXT NOT NULL, pw TEXT NOT NULL, payout_to TEXT DEFAULT '', store_name TEXT DEFAULT '',\n  admin INTEGER DEFAULT 0, merchant INTEGER DEFAULT 0, created INTEGER)",
 "CREATE TABLE IF NOT EXISTS sessions(th TEXT PRIMARY KEY, user_id TEXT NOT NULL, created INTEGER)",
 "CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY, seller TEXT NOT NULL, store TEXT, name TEXT, descr TEXT, cat TEXT,\n  price INTEGER, was INTEGER DEFAULT 0, emoji TEXT, phys INTEGER, grp TEXT DEFAULT '', image TEXT, created INTEGER, stock INTEGER)",
@@ -160,10 +161,12 @@ async function api(m, url, p, b, u, ip) {
     if (!pn || !Number.isInteger(price) || price < 100 || price > 1e8 || !STORES.includes(store)) throw bad('بيانات المنتج غير صحيحة');
     const stock = store == 'courses' ? null : Number(b.stock);
     if (store != 'courses' && (!Number.isInteger(stock) || stock < 1 || stock > 9999)) throw bad('اكتب الكمية المتوفرة من المنتج (من 1 إلى 9999)');
-    const cols = (Array.isArray(b.colors) ? b.colors : []).slice(0, 12).map(c => ({ n: String(c && c.n || '').replace(/[|]/g, '').trim().slice(0, 20), h: c && /^#[0-9a-f]{6}$/i.test(c.h) ? c.h : '#999999' })).filter(c => c.n);
+    const colIn = (Array.isArray(b.colors) ? b.colors : []).slice(0, 12).map(c => ({ n: String(c && c.n || '').replace(/[|]/g, '').trim().slice(0, 20), h: c && /^#[0-9a-f]{6}$/i.test(c.h) ? c.h : '#999999', img: c && typeof c.img == 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(c.img) && c.img.length < 2e5 ? c.img : null })).filter(c => c.n);
+    const cols = colIn.map(c => ({ n: c.n, h: c.h, hasImg: !!c.img }));
     const img = typeof b.image == 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(b.image) && b.image.length < 7e5 ? b.image : null, id = uid();
     await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,image,created,stock,colors) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       id, u.id, store, pn, String(b.descr || '').slice(0, 160), String(b.cat || 'عام').slice(0, 30), price, was > price ? was : 0, emo(store, b.cat), store == 'courses' ? 0 : 1, String(b.grp || '').slice(0, 12), img, Date.now(), stock, JSON.stringify(cols));
+    for (let ci = 0; ci < colIn.length; ci++) if (colIn[ci].img) await run('INSERT INTO color_images(product_id,idx,image) VALUES(?,?,?)', id, ci, colIn[ci].img);
     return { id };
   }
   if (m == 'PUT' && (mt = /^\/api\/products\/([^/]+)\/stock$/.exec(p))) {
@@ -174,7 +177,7 @@ async function api(m, url, p, b, u, ip) {
   }
   if (m == 'DELETE' && (mt = /^\/api\/products\/([^/]+)$/.exec(p))) {
     const pr = await one('SELECT seller FROM products WHERE id=?', mt[1]); if (!pr || (pr.seller != auth(u).id && !u.admin)) throw bad('غير مسموح', 403);
-    await run('DELETE FROM products WHERE id=?', mt[1]); return { ok: true };
+    await run('DELETE FROM products WHERE id=?', mt[1]); await run('DELETE FROM color_images WHERE product_id=?', mt[1]); return { ok: true };
   }
   if (m == 'GET' && p == '/api/reviews') {
     const pid = String(q.get('product') || '');
@@ -212,8 +215,10 @@ async function api(m, url, p, b, u, ip) {
     return tx(async () => {
       const used = {};
       for (const i of b.items) {
-        const pp = await one('SELECT id,seller,name,price,phys,stock FROM products WHERE id=?', String(i.id));
+        const pp = await one('SELECT id,seller,name,price,phys,stock,colors FROM products WHERE id=?', String(i.id));
         if (!pp || !Number.isInteger(i.qty) || i.qty < 1 || i.qty > 50) throw bad('منتج أو كمية غير صحيحة');
+        const pcl = colorsOf(pp.colors);
+        if (pcl.length && !pcl.some(c => String(i.opt || '').split(' · ').includes(c.n))) throw bad('اختر لون المنتج "' + pp.name + '" قبل الطلب');
         if (pp.seller == u.id) throw bad('لا يمكنك شراء منتجك');
         used[pp.id] = (used[pp.id] || 0) + i.qty;
         if (pp.stock !== null && pp.stock !== undefined && pp.stock < used[pp.id]) throw bad(pp.stock > 0 ? 'الكمية المتوفرة من «' + pp.name + '» هي ' + pp.stock + ' فقط' : 'نفدت كمية «' + pp.name + '»');
@@ -362,6 +367,11 @@ const server = http.createServer(async (req, res) => {
     const ASSETS = { '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], '/icon-192.png': ['icon-192.png', 'image/png'], '/icon-512.png': ['icon-512.png', 'image/png'], '/apple-touch-icon.png': ['apple-touch-icon.png', 'image/png'] };
     if (m == 'GET' && ASSETS[p]) return send(res, 200, fs.readFileSync(path.join(__dirname, 'assets', ASSETS[p][0])), ASSETS[p][1], { 'Cache-Control': 'no-cache' });
     let mt;
+    if (m == 'GET' && (mt = /^\/cimg\/([\w-]+)\/(\d+)$/.exec(p))) {
+      const r = await one('SELECT image FROM color_images WHERE product_id=? AND idx=?', mt[1], +mt[2]), x = r && r.image && /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(r.image);
+      if (!x) return send(res, 404, 'not found', 'text/plain');
+      return send(res, 200, Buffer.from(x[2], 'base64'), x[1], { 'Cache-Control': 'public, max-age=86400' });
+    }
     if (m == 'GET' && (mt = /^\/img\/([\w-]+)$/.exec(p))) {
       const r = await one('SELECT image FROM products WHERE id=?', mt[1]), x = r && r.image && /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(r.image);
       if (!x) return send(res, 404, 'not found', 'text/plain');
