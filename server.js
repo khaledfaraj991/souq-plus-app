@@ -382,6 +382,13 @@ async function api(m, url, p, b, u, ip) {
     }
     return { deliveries: [...g.values()].sort((a, b) => String(a.zone).localeCompare(String(b.zone), 'ar')) };
   }
+  if (m == 'GET' && p == '/api/admin/backup') {
+    adm(u);
+    const TABLES = ['users', 'products', 'color_images', 'orders', 'ledger', 'payouts', 'events', 'reviews', 'meta', 'devices'];
+    const tables = {};
+    for (const t of TABLES) tables[t] = await all('SELECT * FROM ' + t);
+    return { exported: new Date().toISOString(), tables };
+  }
   if (p == '/api/admin/summary') {
     adm(u);
     const dv = await one('SELECT COUNT(*) AS devices, COALESCE(SUM(standalone),0) AS installed, COALESCE(SUM(CASE WHEN last>=? THEN 1 ELSE 0 END),0) AS active FROM devices', Date.now() - 864e5);
