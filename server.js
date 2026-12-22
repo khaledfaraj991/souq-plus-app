@@ -267,6 +267,18 @@ async function api(m, url, p, b, u, ip) {
       await log(o.id, 'buyer:' + o.buyer, '↩️ أُعيد مبلغ الطلب #' + o.id.slice(0, 6)); return { refunded: o.total };
     });
   }
+  if (m == 'GET' && p == '/api/banners') {
+    const r = await one("SELECT v FROM meta WHERE k='banners'");
+    return { banners: r ? JSON.parse(r.v) : [] };
+  }
+  if (m == 'POST' && p == '/api/admin/banners') {
+    adm(u);
+    const list = Array.isArray(b.banners) ? b.banners.slice(0, 4) : [];
+    const clean = list.map(x => ({ img: String(x.img || ''), link: String(x.link || '').slice(0, 300) }));
+    for (const x of clean) if (!/^data:image\/(jpeg|png|webp);base64,/.test(x.img)) throw bad('صورة البانر غير صالحة');
+    await run("INSERT OR REPLACE INTO meta(k,v) VALUES('banners',?)", JSON.stringify(clean));
+    return { saved: clean.length };
+  }
   if (p == '/api/admin/merchants') {
     adm(u);
     if (m == 'POST') {
