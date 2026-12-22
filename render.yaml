@@ -3,6 +3,7 @@ services:
     name: souq-plus
     runtime: node
     plan: free
+    region: frankfurt
     buildCommand: "true"
     startCommand: node server.js
     healthCheckPath: /api/config

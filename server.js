@@ -302,8 +302,11 @@ async function api(m, url, p, b, u, ip) {
   }
   if (m == 'GET' && p == '/api/orders') {
     auth(u); const role = q.get('role') || 'buyer'; if (role == 'admin') adm(u);
-    const rows = await (role == 'admin' ? all('SELECT * FROM orders ORDER BY created DESC LIMIT 200') : all('SELECT * FROM orders WHERE ' + (role == 'seller' ? 'seller' : 'buyer') + '=? ORDER BY created DESC LIMIT 200', u.id));
-    const orders = []; for (const o of rows.map(rowOrd)) { const s = split(o.total, o.shipping); orders.push(Object.assign({}, o, { commission: s.commission, net: s.seller, pickup: await sinfo(o.seller) })) }
+    // اسم المتجر يُجلب مع الطلبات بجملة JOIN واحدة بدل استعلام منفصل لكل طلب (كان يسبب عشرات الاتصالات البطيئة بقاعدة البيانات)
+    const sel = "SELECT o.*, COALESCE(NULLIF(s.store_name,''), s.name, 'خياري') AS sname FROM orders o LEFT JOIN users s ON s.id=o.seller";
+    const rows = await (role == 'admin' ? all(sel + ' ORDER BY o.created DESC LIMIT 200') : all(sel + ' WHERE o.' + (role == 'seller' ? 'seller' : 'buyer') + '=? ORDER BY o.created DESC LIMIT 200', u.id));
+    const orders = [];
+    for (const r of rows) { const { sname, ...row } = r, o = rowOrd(row), s = split(o.total, o.shipping); orders.push(Object.assign({}, o, { commission: s.commission, net: s.seller, pickup: { name: sname } })) }
     return { orders };
   }
   if (m == 'POST' && (mt = /^\/api\/orders\/([^/]+)\/(ship|receive|dispute)$/.exec(p))) {
