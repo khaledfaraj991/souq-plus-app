@@ -114,6 +114,8 @@ async function init() {
   try { await run("ALTER TABLE products ADD COLUMN approved INTEGER DEFAULT 1") } catch (_) {}
   try { await run("ALTER TABLE users ADD COLUMN staff INTEGER DEFAULT 0") } catch (_) {}
   try { await run("ALTER TABLE products ADD COLUMN reject_note TEXT DEFAULT ''") } catch (_) {}
+  try { await run("ALTER TABLE products ADD COLUMN flash_price INTEGER DEFAULT 0") } catch (_) {}
+  try { await run("ALTER TABLE products ADD COLUMN flash_end INTEGER DEFAULT 0") } catch (_) {}
   if (!(await one("SELECT v FROM meta WHERE k='seeded'"))) await tx(async () => { await seed(); await run("INSERT INTO meta(k,v) VALUES('seeded','1')") });
   await run("UPDATE users SET name='صاحب المنصة' WHERE admin=1 AND name='المسؤول'");
   if (!(await one('SELECT 1 x FROM users WHERE admin=1'))) {
@@ -129,6 +131,10 @@ function limit(key, max, ms) { const now = Date.now(), t = (tries.get(key) || []
 setInterval(() => { const now = Date.now(); for (const [k, v] of tries) if (!v.some(x => now - x < 36e5)) tries.delete(k); run('DELETE FROM sessions WHERE created<?', now - SESSION_DAYS * 864e5).catch(e => console.error('cleanup', e.message)) }, 36e5).unref();
 
 /* ---------- البانرات المجدولة ---------- */
+function effective(x) {
+  if (x.flash_end && x.flash_end > Date.now() && x.flash_price > 0 && x.flash_price < x.price) return { price: x.flash_price, was: x.price, deal_end: x.flash_end };
+  return { price: x.price, was: x.was, deal_end: 0 };
+}
 function amanToday() { return new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10) }
 async function readBanners() {
   const r = await one("SELECT v FROM meta WHERE k='banners'"), all = r ? JSON.parse(r.v) : [], t = amanToday();
@@ -174,7 +180,19 @@ async function api(m, url, p, b, u, ip) {
   }
   if (m == 'GET' && p == '/api/products') {
     const MI = q.get('mine') === '1' && u && u.merchant ? 1 : 0, ADM = u && u.admin ? 1 : 0, UID = u ? u.id : '';
-    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,p.colors,p.approved,p.reject_note,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE ((?=1 AND p.seller=?) OR (?=0 AND (p.approved=1 OR ?=1) AND (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1))) ORDER BY p.created DESC, p.rowid DESC", MI, UID, MI, ADM, UID, ADM)).map(x => Object.assign(x, { hasImg: !!x.hasImg, colors: colorsOf(x.colors) })) };
+    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,p.colors,p.approved,p.reject_note,p.flash_price,p.flash_end,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE ((?=1 AND p.seller=?) OR (?=0 AND (p.approved=1 OR ?=1) AND (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1))) ORDER BY p.created DESC, p.rowid DESC", MI, UID, MI, ADM, UID, ADM)).map(x => { const e = effective(x); return Object.assign(x, { hasImg: !!x.hasImg, colors: colorsOf(x.colors), price: e.price, was: e.was, deal_end: e.deal_end }); }) };
+  }
+  if (m == 'POST' && (mt = /^\/api\/products\/([^/]+)\/flash$/.exec(p))) {
+    auth(u);
+    const row = await one('SELECT id,seller,price FROM products WHERE id=?', mt[1]);
+    if (!row) throw bad('المنتج غير موجود', 404);
+    if (row.seller != u.id && !u.admin) throw bad('غير مسموح', 403);
+    const pct = Math.round(Number(b.pct));
+    if (!(pct >= 0 && pct <= 90)) throw bad('نسبة الخصم بين ٠ و٩٠');
+    if (pct === 0) { await run('UPDATE products SET flash_price=0, flash_end=0 WHERE id=?', row.id); return { ok: true, deal_end: 0 }; }
+    const end = Date.now() + 36e5, fp = Math.round(row.price * (100 - pct) / 100);
+    await run('UPDATE products SET flash_price=?, flash_end=? WHERE id=?', fp, end, row.id);
+    return { ok: true, deal_end: end };
   }
   if (m == 'POST' && p == '/api/products') {
     mrc(u);
@@ -250,14 +268,14 @@ async function api(m, url, p, b, u, ip) {
     return tx(async () => {
       const used = {};
       for (const i of b.items) {
-        const pp = await one('SELECT id,seller,name,price,phys,stock,colors,approved FROM products WHERE id=?', String(i.id));
+        const pp = await one('SELECT id,seller,name,price,phys,stock,colors,approved,flash_price,flash_end FROM products WHERE id=?', String(i.id));
         if (!pp || pp.approved === 0 || pp.approved === 2 || !Number.isInteger(i.qty) || i.qty < 1 || i.qty > 50) throw bad('منتج أو كمية غير صحيحة');
         const pcl = colorsOf(pp.colors);
         if (pcl.length && !pcl.some(c => String(i.opt || '').split(' · ').includes(c.n))) throw bad('اختر لون المنتج "' + pp.name + '" قبل الطلب');
         if (pp.seller == u.id) throw bad('لا يمكنك شراء منتجك');
         used[pp.id] = (used[pp.id] || 0) + i.qty;
         if (pp.stock !== null && pp.stock !== undefined && pp.stock < used[pp.id]) throw bad(pp.stock > 0 ? 'الكمية المتوفرة من «' + pp.name + '» هي ' + pp.stock + ' فقط' : 'نفدت كمية «' + pp.name + '»');
-        (groups[pp.seller] = groups[pp.seller] || []).push({ id: pp.id, name: pp.name, qty: i.qty, price: pp.price, opt: String(i.opt || '').slice(0, 20), phys: pp.phys });
+        (groups[pp.seller] = groups[pp.seller] || []).push({ id: pp.id, name: pp.name, qty: i.qty, price: effective(pp).price, opt: String(i.opt || '').slice(0, 20), phys: pp.phys });
       }
       for (const pid of Object.keys(used)) await run('UPDATE products SET stock=stock-? WHERE id=? AND stock IS NOT NULL', used[pid], pid);
       const made = [];
