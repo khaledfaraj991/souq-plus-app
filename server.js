@@ -59,9 +59,10 @@ function emo(s, c) { return ({ 'أحذية': '👟', 'إكسسوارات': '🕶
 
 /* ---------- المستخدمون والجلسات ---------- */
 async function sinfo(id) { const u = await one('SELECT name,store_name FROM users WHERE id=?', id); return u ? { name: u.store_name || u.name } : { name: 'خياري' } }
-function pub(u) { return { id: u.id, name: u.name, phone: u.phone || '', username: u.username || '', admin: !!u.admin, merchant: !!(u.merchant || u.admin), payout_to: u.payout_to || '', store_name: u.store_name || '' } }
+function pub(u) { return { id: u.id, name: u.name, phone: u.phone || '', username: u.username || '', admin: !!u.admin, merchant: !!(u.merchant || u.admin), staff: !!u.staff, payout_to: u.payout_to || '', store_name: u.store_name || '' } }
 function auth(u) { if (!u) throw bad('سجّل الدخول أولاً', 401); return u }
 function adm(u) { if (!auth(u).admin) throw bad('للمسؤول فقط', 403) }
+function staffOrAdmin(u) { if (!(auth(u).admin || u.staff)) throw bad('لموظف المراجعة أو المسؤول فقط', 403) }
 function mrc(u) { if (!(auth(u).merchant || u.admin)) throw bad('هذا الحساب غير مخصص لرفع المنتجات', 403) }
 async function mkSession(userId) { const t = rnd(32); await run('INSERT INTO sessions(th,user_id,created) VALUES(?,?,?)', sha(t), userId, Date.now()); return t }
 async function userByToken(t) { if (!t) return null; return await one('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.th=? AND s.created>?', sha(t), Date.now() - SESSION_DAYS * 864e5) || null }
@@ -111,6 +112,7 @@ async function init() {
   try { await run('ALTER TABLE products ADD COLUMN stock INTEGER') } catch (_) {}
   try { await run("ALTER TABLE products ADD COLUMN colors TEXT DEFAULT ''") } catch (_) {}
   try { await run("ALTER TABLE products ADD COLUMN approved INTEGER DEFAULT 1") } catch (_) {}
+  try { await run("ALTER TABLE users ADD COLUMN staff INTEGER DEFAULT 0") } catch (_) {}
   if (!(await one("SELECT v FROM meta WHERE k='seeded'"))) await tx(async () => { await seed(); await run("INSERT INTO meta(k,v) VALUES('seeded','1')") });
   if (!(await one('SELECT 1 x FROM users WHERE admin=1'))) {
     const pw = process.env.ADMIN_PASSWORD || rnd(5), salt = rnd(8), h = await hp(pw, salt);
@@ -176,8 +178,12 @@ async function api(m, url, p, b, u, ip) {
     for (let ci = 0; ci < colIn.length; ci++) if (colIn[ci].img) await run('INSERT INTO color_images(product_id,idx,image) VALUES(?,?,?)', id, ci, colIn[ci].img);
     return { id, pending: !u.admin };
   }
+  if (m == 'GET' && p == '/api/staff/pending') {
+    staffOrAdmin(u);
+    return { products: await all('SELECT id,name,price,cat FROM products WHERE approved=0 ORDER BY created DESC LIMIT 50') };
+  }
   if (m == 'POST' && (mt = /^\/api\/admin\/products\/([^/]+)\/approve$/.exec(p))) {
-    adm(u); await run('UPDATE products SET approved=1 WHERE id=?', mt[1]); return { ok: true };
+    staffOrAdmin(u); await run('UPDATE products SET approved=1 WHERE id=?', mt[1]); return { ok: true };
   }
   if (m == 'PUT' && (mt = /^\/api\/products\/([^/]+)\/stock$/.exec(p))) {
     const pr = await one('SELECT seller,store FROM products WHERE id=?', mt[1]); if (!pr || (pr.seller != auth(u).id && !u.admin)) throw bad('غير مسموح', 403);
@@ -304,7 +310,8 @@ async function api(m, url, p, b, u, ip) {
       if (mpw.length < 6 || mpw.length > 200) throw bad('كلمة السر لا تقل عن ٦ أحرف');
       if (await one('SELECT 1 x FROM users WHERE username=?', un)) throw bad('اسم المستخدم مستخدم من قبل', 409);
       const salt = rnd(8), h = await hp(mpw, salt);
-      await run('INSERT INTO users(id,name,username,salt,pw,store_name,admin,merchant,created) VALUES(?,?,?,?,?,?,0,1,?)', uid(), msn || un, un, salt, h, msn, Date.now());
+      const isStaff = b.role === 'staff';
+      await run('INSERT INTO users(id,name,username,salt,pw,store_name,admin,merchant,staff,created) VALUES(?,?,?,?,?,?,0,?,?,?)', uid(), msn || un, un, salt, h, msn, isStaff ? 0 : 1, isStaff ? 1 : 0, Date.now());
       return { ok: true };
     }
     if (m == 'PUT') {
