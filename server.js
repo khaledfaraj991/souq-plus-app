@@ -1,5 +1,5 @@
 'use strict';
-/* خياري — خادم بدون أي مكتبات خارجية. يحتاج Node.js 22.5 أو أحدث (يستخدم SQLite المدمج). */
+/* خياري-Mychoice — خادم بدون أي مكتبات خارجية. يحتاج Node.js 22.5 أو أحدث (يستخدم SQLite المدمج). */
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { AsyncLocalStorage } = require('async_hooks'), { openDb } = require('./db');
 
@@ -58,7 +58,7 @@ const split = (total, ship) => { const c = Math.round((total - (ship || 0)) * CO
 function emo(s, c) { return ({ 'أحذية': '👟', 'إكسسوارات': '🕶️', 'ملابس': '👕', 'كتب': '📚', 'قرطاسية': '✏️', 'مطبخ': '🍳', 'تنظيف': '🧽', 'مفروشات': '🛏️', 'ديكور': '🏺', 'أجهزة منزلية': '🔌' })[c] || ({ home: '🏠', books: '📚', food: '🍽️', courses: '🎓', clothes: '👕' })[s] || '📦' }
 
 /* ---------- المستخدمون والجلسات ---------- */
-async function sinfo(id) { const u = await one('SELECT name,store_name FROM users WHERE id=?', id); return u ? { name: u.store_name || u.name } : { name: 'خياري' } }
+async function sinfo(id) { const u = await one('SELECT name,store_name FROM users WHERE id=?', id); return u ? { name: u.store_name || u.name } : { name: 'خياري-Mychoice' } }
 function pub(u) { return { id: u.id, name: u.name, phone: u.phone || '', username: u.username || '', admin: !!u.admin, merchant: !!(u.merchant || u.admin), staff: !!u.staff, payout_to: u.payout_to || '', store_name: u.store_name || '' } }
 function auth(u) { if (!u) throw bad('سجّل الدخول أولاً', 401); return u }
 function adm(u) { if (!auth(u).admin) throw bad('للمسؤول فقط', 403) }
@@ -180,7 +180,7 @@ async function api(m, url, p, b, u, ip) {
   }
   if (m == 'GET' && p == '/api/products') {
     const MI = q.get('mine') === '1' && u && u.merchant ? 1 : 0, ADM = u && u.admin ? 1 : 0, UID = u ? u.id : '';
-    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,p.colors,p.approved,p.reject_note,p.flash_price,p.flash_end,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE ((?=1 AND p.seller=?) OR (?=0 AND (p.approved=1 OR ?=1) AND (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1))) ORDER BY p.created DESC, p.rowid DESC", MI, UID, MI, ADM, UID, ADM)).map(x => { const e = effective(x); return Object.assign(x, { hasImg: !!x.hasImg, colors: colorsOf(x.colors), price: e.price, was: e.was, deal_end: e.deal_end }); }) };
+    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,p.colors,p.approved,p.reject_note,p.flash_price,p.flash_end,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري-Mychoice') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE ((?=1 AND p.seller=?) OR (?=0 AND (p.approved=1 OR ?=1) AND (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1))) ORDER BY p.created DESC, p.rowid DESC", MI, UID, MI, ADM, UID, ADM)).map(x => { const e = effective(x); return Object.assign(x, { hasImg: !!x.hasImg, colors: colorsOf(x.colors), price: e.price, was: e.was, deal_end: e.deal_end }); }) };
   }
   if (m == 'POST' && (mt = /^\/api\/products\/([^/]+)\/flash$/.exec(p))) {
     auth(u);
@@ -303,7 +303,7 @@ async function api(m, url, p, b, u, ip) {
   if (m == 'GET' && p == '/api/orders') {
     auth(u); const role = q.get('role') || 'buyer'; if (role == 'admin') adm(u);
     // اسم المتجر يُجلب مع الطلبات بجملة JOIN واحدة بدل استعلام منفصل لكل طلب (كان يسبب عشرات الاتصالات البطيئة بقاعدة البيانات)
-    const sel = "SELECT o.*, COALESCE(NULLIF(s.store_name,''), s.name, 'خياري') AS sname FROM orders o LEFT JOIN users s ON s.id=o.seller";
+    const sel = "SELECT o.*, COALESCE(NULLIF(s.store_name,''), s.name, 'خياري-Mychoice') AS sname FROM orders o LEFT JOIN users s ON s.id=o.seller";
     const rows = await (role == 'admin' ? all(sel + ' ORDER BY o.created DESC LIMIT 200') : all(sel + ' WHERE o.' + (role == 'seller' ? 'seller' : 'buyer') + '=? ORDER BY o.created DESC LIMIT 200', u.id));
     const orders = [];
     for (const r of rows) { const { sname, ...row } = r, o = rowOrd(row), s = split(o.total, o.shipping); orders.push(Object.assign({}, o, { commission: s.commission, net: s.seller, pickup: { name: sname } })) }
@@ -467,6 +467,6 @@ const server = http.createServer(async (req, res) => {
 });
 init().then(() => {
   autoRelease().catch(e => console.error('auto-release', e.message)); setInterval(() => autoRelease().catch(e => console.error('auto-release', e.message)), 36e5).unref();
-  server.listen(PORT, () => console.log('خياري يعمل على المنفذ ' + PORT + ' | قاعدة البيانات: ' + (DB.kind == 'turso' ? 'Turso (سحابية)' : path.join(DATA, 'souq.db')) + ' | الدفع التجريبي: ' + (MOCK_PAY ? 'مفعّل' : 'متوقف (كاش فقط)')));
+  server.listen(PORT, () => console.log('خياري-Mychoice يعمل على المنفذ ' + PORT + ' | قاعدة البيانات: ' + (DB.kind == 'turso' ? 'Turso (سحابية)' : path.join(DATA, 'souq.db')) + ' | الدفع التجريبي: ' + (MOCK_PAY ? 'مفعّل' : 'متوقف (كاش فقط)')));
 }).catch(e => { console.error('فشل تجهيز قاعدة البيانات:', e.message); process.exit(1) });
 process.on('SIGTERM', () => { server.close(() => process.exit(0)) });
