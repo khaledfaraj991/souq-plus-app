@@ -107,6 +107,7 @@ const DEMO50 = [["clothes", "قميص رسمي أزرق", "ياقة كلاسيك
 async function init() {
   await DB.batch(SCHEMA);
   try { await run('ALTER TABLE products ADD COLUMN stock INTEGER') } catch (_) {}
+  try { await run("ALTER TABLE products ADD COLUMN colors TEXT DEFAULT ''") } catch (_) {}
   if (!(await one("SELECT v FROM meta WHERE k='seeded'"))) await tx(async () => { await seed(); await run("INSERT INTO meta(k,v) VALUES('seeded','1')") });
   if (!(await one('SELECT 1 x FROM users WHERE admin=1'))) {
     const pw = process.env.ADMIN_PASSWORD || rnd(5), salt = rnd(8), h = await hp(pw, salt);
@@ -151,7 +152,7 @@ async function api(m, url, p, b, u, ip) {
     return { user: pub(await one('SELECT * FROM users WHERE id=?', u.id)) };
   }
   if (m == 'GET' && p == '/api/products') {
-    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1) ORDER BY p.created DESC, p.rowid DESC", u ? u.id : '', u && u.admin ? 1 : 0)).map(x => Object.assign(x, { hasImg: !!x.hasImg })) };
+    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,p.colors,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1) ORDER BY p.created DESC, p.rowid DESC", u ? u.id : '', u && u.admin ? 1 : 0)).map(x => Object.assign(x, { hasImg: !!x.hasImg, colors: colorsOf(x.colors) })) };
   }
   if (m == 'POST' && p == '/api/products') {
     mrc(u);
@@ -159,9 +160,10 @@ async function api(m, url, p, b, u, ip) {
     if (!pn || !Number.isInteger(price) || price < 100 || price > 1e8 || !STORES.includes(store)) throw bad('بيانات المنتج غير صحيحة');
     const stock = store == 'courses' ? null : Number(b.stock);
     if (store != 'courses' && (!Number.isInteger(stock) || stock < 1 || stock > 9999)) throw bad('اكتب الكمية المتوفرة من المنتج (من 1 إلى 9999)');
+    const cols = (Array.isArray(b.colors) ? b.colors : []).slice(0, 12).map(c => ({ n: String(c && c.n || '').replace(/[|]/g, '').trim().slice(0, 20), h: c && /^#[0-9a-f]{6}$/i.test(c.h) ? c.h : '#999999' })).filter(c => c.n);
     const img = typeof b.image == 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(b.image) && b.image.length < 7e5 ? b.image : null, id = uid();
-    await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,image,created,stock) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, u.id, store, pn, String(b.descr || '').slice(0, 160), String(b.cat || 'عام').slice(0, 30), price, was > price ? was : 0, emo(store, b.cat), store == 'courses' ? 0 : 1, String(b.grp || '').slice(0, 12), img, Date.now(), stock);
+    await run('INSERT INTO products(id,seller,store,name,descr,cat,price,was,emoji,phys,grp,image,created,stock,colors) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, u.id, store, pn, String(b.descr || '').slice(0, 160), String(b.cat || 'عام').slice(0, 30), price, was > price ? was : 0, emo(store, b.cat), store == 'courses' ? 0 : 1, String(b.grp || '').slice(0, 12), img, Date.now(), stock, JSON.stringify(cols));
     return { id };
   }
   if (m == 'PUT' && (mt = /^\/api\/products\/([^/]+)\/stock$/.exec(p))) {
@@ -343,6 +345,7 @@ async function api(m, url, p, b, u, ip) {
 /* ---------- خادم HTTP ---------- */
 const INDEX = [path.join(__dirname, 'public', 'index.html'), path.join(__dirname, 'index.html')].find(f => fs.existsSync(f)) || path.join(__dirname, 'public', 'index.html');
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+function colorsOf(v) { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a.slice(0, 12) : [] } catch (e) { return [] } }
 function send(res, code, body, type, extra) { res.writeHead(code, Object.assign({ 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'Content-Security-Policy': CSP }, extra || {})); res.end(body) }
 function readBody(req) {
   return new Promise((ok, no) => {
