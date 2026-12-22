@@ -113,6 +113,7 @@ async function init() {
   try { await run("ALTER TABLE products ADD COLUMN colors TEXT DEFAULT ''") } catch (_) {}
   try { await run("ALTER TABLE products ADD COLUMN approved INTEGER DEFAULT 1") } catch (_) {}
   try { await run("ALTER TABLE users ADD COLUMN staff INTEGER DEFAULT 0") } catch (_) {}
+  try { await run("ALTER TABLE products ADD COLUMN reject_note TEXT DEFAULT ''") } catch (_) {}
   if (!(await one("SELECT v FROM meta WHERE k='seeded'"))) await tx(async () => { await seed(); await run("INSERT INTO meta(k,v) VALUES('seeded','1')") });
   await run("UPDATE users SET name='صاحب المنصة' WHERE admin=1 AND name='المسؤول'");
   if (!(await one('SELECT 1 x FROM users WHERE admin=1'))) {
@@ -172,7 +173,8 @@ async function api(m, url, p, b, u, ip) {
     return { user: pub(await one('SELECT * FROM users WHERE id=?', u.id)) };
   }
   if (m == 'GET' && p == '/api/products') {
-    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,p.colors,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE (p.approved=1 OR ?=1) AND (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1) ORDER BY p.created DESC, p.rowid DESC", u && u.admin ? 1 : 0, u ? u.id : '', u && u.admin ? 1 : 0)).map(x => Object.assign(x, { hasImg: !!x.hasImg, colors: colorsOf(x.colors) })) };
+    const MI = q.get('mine') === '1' && u && u.merchant ? 1 : 0, ADM = u && u.admin ? 1 : 0, UID = u ? u.id : '';
+    return { products: (await all("SELECT p.id,p.seller,p.store,p.name,p.descr,p.cat,p.price,p.was,p.emoji,p.phys,p.grp,p.created,p.stock,p.colors,p.approved,p.reject_note,(p.image IS NOT NULL) AS hasImg,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS rcount,(SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.product_id=p.id) AS ravg,COALESCE(NULLIF(u.store_name,''),u.name,'خياري') AS sname FROM products p LEFT JOIN users u ON u.id=p.seller WHERE ((?=1 AND p.seller=?) OR (?=0 AND (p.approved=1 OR ?=1) AND (p.stock IS NULL OR p.stock>0 OR p.seller=? OR ?=1))) ORDER BY p.created DESC, p.rowid DESC", MI, UID, MI, ADM, UID, ADM)).map(x => Object.assign(x, { hasImg: !!x.hasImg, colors: colorsOf(x.colors) })) };
   }
   if (m == 'POST' && p == '/api/products') {
     mrc(u);
@@ -188,12 +190,19 @@ async function api(m, url, p, b, u, ip) {
     for (let ci = 0; ci < colIn.length; ci++) if (colIn[ci].img) await run('INSERT INTO color_images(product_id,idx,image) VALUES(?,?,?)', id, ci, colIn[ci].img);
     return { id, pending: !u.admin };
   }
+  if (m == 'POST' && (mt = /^\/api\/staff\/products\/([^/]+)\/reject$/.exec(p))) {
+    staffOrAdmin(u);
+    const note = String(b.note || '').trim().slice(0, 200);
+    if (!note) throw bad('اكتب سبب الرفض');
+    await run('UPDATE products SET approved=2, reject_note=? WHERE id=?', note, mt[1]);
+    return { ok: true };
+  }
   if (m == 'GET' && p == '/api/staff/pending') {
     staffOrAdmin(u);
     return { products: await all('SELECT id,name,price,cat FROM products WHERE approved=0 ORDER BY created DESC LIMIT 50') };
   }
   if (m == 'POST' && (mt = /^\/api\/admin\/products\/([^/]+)\/approve$/.exec(p))) {
-    staffOrAdmin(u); await run('UPDATE products SET approved=1 WHERE id=?', mt[1]); return { ok: true };
+    staffOrAdmin(u); await run("UPDATE products SET approved=1, reject_note='' WHERE id=?", mt[1]); return { ok: true };
   }
   if (m == 'PUT' && (mt = /^\/api\/products\/([^/]+)\/stock$/.exec(p))) {
     const pr = await one('SELECT seller,store FROM products WHERE id=?', mt[1]); if (!pr || (pr.seller != auth(u).id && !u.admin)) throw bad('غير مسموح', 403);
@@ -242,7 +251,7 @@ async function api(m, url, p, b, u, ip) {
       const used = {};
       for (const i of b.items) {
         const pp = await one('SELECT id,seller,name,price,phys,stock,colors,approved FROM products WHERE id=?', String(i.id));
-        if (!pp || pp.approved === 0 || !Number.isInteger(i.qty) || i.qty < 1 || i.qty > 50) throw bad('منتج أو كمية غير صحيحة');
+        if (!pp || pp.approved === 0 || pp.approved === 2 || !Number.isInteger(i.qty) || i.qty < 1 || i.qty > 50) throw bad('منتج أو كمية غير صحيحة');
         const pcl = colorsOf(pp.colors);
         if (pcl.length && !pcl.some(c => String(i.opt || '').split(' · ').includes(c.n))) throw bad('اختر لون المنتج "' + pp.name + '" قبل الطلب');
         if (pp.seller == u.id) throw bad('لا يمكنك شراء منتجك');
