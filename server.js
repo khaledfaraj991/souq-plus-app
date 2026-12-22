@@ -190,7 +190,9 @@ async function api(m, url, p, b, u, ip) {
     const pct = Math.round(Number(b.pct));
     if (!(pct >= 0 && pct <= 90)) throw bad('نسبة الخصم بين ٠ و٩٠');
     if (pct === 0) { await run('UPDATE products SET flash_price=0, flash_end=0 WHERE id=?', row.id); return { ok: true, deal_end: 0 }; }
-    const end = Date.now() + 36e5, fp = Math.round(row.price * (100 - pct) / 100);
+    const hrs = Math.round(Number(b.hours) || 1);
+    if (!(hrs >= 1 && hrs <= 720)) throw bad('مدة العرض بين ساعة و٣٠ يوم');
+    const end = Date.now() + hrs * 36e5, fp = Math.round(row.price * (100 - pct) / 100);
     await run('UPDATE products SET flash_price=?, flash_end=? WHERE id=?', fp, end, row.id);
     return { ok: true, deal_end: end };
   }
