@@ -415,7 +415,7 @@ async function api(m, url, p, b, u, ip) {
     return tx(async () => {
       await run("DELETE FROM products WHERE seller='demo'");
       const t = Date.now(), rows = [];
-      for (let i = 0; i < 1000; i++) {
+      for (let i = 0; i < 200; i++) {
         const c = BULK_CATS[i % BULK_CATS.length], base = c[3][Math.floor(i / BULK_CATS.length) % c[3].length];
         const v = Math.floor(i / (BULK_CATS.length * 3)) + 1, price = (1 + (i * 37) % 60) * 1000;
         rows.push([uid(), 'demo', c[1], base + ' - نموذج ' + v, 'منتج تجريبي', c[0], price, i % 4 === 0 ? price + 5000 : 0, c[2], 1, c[4], t - i, 20, '[]']);
