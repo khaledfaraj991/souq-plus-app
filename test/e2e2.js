@@ -80,6 +80,9 @@ const img = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await call('GET', '/api/staff/pending', null, S); ck('staff sees pending product', r.s == 200 && r.d.products.some(x => x.id == newP.d.id));
   r = await call('POST', '/api/staff/products/' + newP.d.id + '/reject', { note: 'صور غير واضحة' }, S); ck('staff rejects', r.s == 200);
   r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: newP.d.id, qty: 1, opt: '' }], delivery: { mode: 'pick', name: 'z', phone: '079' } }, C); ck('rejected product cannot be bought', r.s == 400);
+  r = await call('GET', '/api/notifications', null, M2); ck('merchant notified of rejection with reason', r.d.notifications.some(x => x.msg.includes('رُفض') && x.msg.includes('صور غير واضحة')));
+  r = await call('POST', '/api/admin/products/' + newP.d.id + '/approve', {}, A); ck('approve after rejection', r.s == 200);
+  r = await call('GET', '/api/notifications', null, M2); ck('merchant notified of approval', r.d.notifications.some(x => x.msg.includes('تمت الموافقة') && x.msg.includes('مرفوض ' + tag)));
   r = await call('GET', '/api/staff/pending', null, C); ck('customer cannot see staff queue', r.s == 403);
   // ---- حذف منتج التاجر ----
   r = await call('DELETE', '/api/products/' + newP.d.id, null, M2); ck('merchant deletes own product', r.s == 200);

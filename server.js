@@ -242,7 +242,10 @@ async function api(m, url, p, b, u, ip) {
     staffOrAdmin(u);
     const note = String(b.note || '').trim().slice(0, 200);
     if (!note) throw bad('اكتب سبب الرفض');
+    const rp = await one('SELECT seller,name FROM products WHERE id=?', mt[1]);
+    if (!rp) throw bad('المنتج غير موجود', 404);
     await run('UPDATE products SET approved=2, reject_note=? WHERE id=?', note, mt[1]);
+    await log('product:' + mt[1], 'seller:' + rp.seller, '❌ رُفض منتجك «' + rp.name + '»: ' + note + ' (عدّله وأعد إرساله)');
     return { ok: true };
   }
   if (m == 'GET' && p == '/api/staff/pending') {
@@ -250,7 +253,12 @@ async function api(m, url, p, b, u, ip) {
     return { products: await all('SELECT id,name,price,cat FROM products WHERE approved=0 ORDER BY created DESC LIMIT 50') };
   }
   if (m == 'POST' && (mt = /^\/api\/admin\/products\/([^/]+)\/approve$/.exec(p))) {
-    staffOrAdmin(u); await run("UPDATE products SET approved=1, reject_note='' WHERE id=?", mt[1]); return { ok: true };
+    staffOrAdmin(u);
+    const ap = await one('SELECT seller,name FROM products WHERE id=?', mt[1]);
+    if (!ap) throw bad('المنتج غير موجود', 404);
+    await run("UPDATE products SET approved=1, reject_note='' WHERE id=?", mt[1]);
+    await log('product:' + mt[1], 'seller:' + ap.seller, '✅ تمت الموافقة على منتجك «' + ap.name + '» ونُشر في المتجر');
+    return { ok: true };
   }
   if (m == 'PUT' && (mt = /^\/api\/products\/([^/]+)\/stock$/.exec(p))) {
     const pr = await one('SELECT seller,store FROM products WHERE id=?', mt[1]); if (!pr || (pr.seller != auth(u).id && !u.admin)) throw bad('غير مسموح', 403);
