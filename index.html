@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 
-:root{--bg:#fff;--page:#eaeded;--ink:#0f1111;--mute:#565959;--nav:#fff;--nav2:#fff;--yel:#ff4a3d;--ora:#ff4a3d;--lnk:#d92f22;--pr:#b12704;--ok:#007600;--line:#d5d9d9;--ph:#f3f3f3;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);background:var(--nav)}
+:root{--bg:#fff;--page:#eaeded;--ink:#0f1111;--mute:#565959;--nav:#fff;--nav2:#fff;--yel:#ff4a3d;--ora:#dc5040;--lnk:#d92f22;--pr:#b12704;--ok:#007600;--line:#d5d9d9;--ph:#f3f3f3;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);background:var(--nav)}
 *{box-sizing:border-box;margin:0}
 html,body{background:#fff;color:var(--ink);font-family:"Tajawal",system-ui,sans-serif}
 body{max-width:520px;margin:0 auto;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px));min-height:100vh}
@@ -74,7 +74,7 @@ body[data-lx=soft] .grid.lay-grid .card .ph{height:auto;aspect-ratio:1/1;margin-
 .sec{padding:0 14px}
 .card{position:relative}
 .bell{flex:none;position:relative;background:none;border:0;border-radius:8px;color:#0f1111;font:inherit;font-size:15px;min-width:36px;height:38px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
-#bell.on,#bell.on svg{color:#ef5b2b}#bell.on path{stroke:#ef5b2b}.top .bell[data-v=favs].on path{fill:#ef5b2b;stroke:#ef5b2b}.bell b{position:absolute;top:-6px;right:-6px;background:var(--ora);color:#fff;font-size:11px;border-radius:9px;min-width:17px;height:17px;display:none;align-items:center;justify-content:center}
+#bell.on,#bell.on svg{color:#dc5040}#bell.on path{fill:#dc5040;stroke:#dc5040}.top .bell[data-v=favs].on path{fill:#dc5040;stroke:#dc5040}.bell b{position:absolute;top:-6px;right:-6px;background:var(--ora);color:#fff;font-size:11px;border-radius:9px;min-width:17px;height:17px;display:none;align-items:center;justify-content:center}
 .trk{display:flex;margin:10px 0 4px}.trk div{flex:1;text-align:center;font-size:11px;color:var(--mute)}
 .trk div:before{content:"";display:block;width:14px;height:14px;border-radius:50%;background:var(--line);margin:0 auto 4px}
 .trk div.on{color:var(--ok);font-weight:700}.trk div.on:before{background:var(--ok)}
@@ -114,7 +114,7 @@ label{display:block;font-size:13.5px;font-weight:700;margin:4px 0}
 .pf{display:flex;align-items:center;gap:12px;margin:6px 0 14px}.pf .av{width:52px;height:52px;border-radius:50%;background:var(--ora);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .tabs{position:fixed;bottom:0;left:0;right:0;max-width:520px;margin:0 auto;background:var(--bg);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
 .tabs button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:11.5px;padding:8px 0;cursor:pointer;position:relative}.tabs button{padding:13px 0!important;color:var(--ink)!important}.tabs button .ti{display:flex;justify-content:center}.tabs button[aria-current=true]::before{content:none;position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:44px;height:4px;background:var(--ink);border-radius:0 0 4px 4px}.tabs button[aria-current=true] svg{stroke-width:2.5}
-.tabs button[aria-current=true]{color:#ef5b2b!important;font-weight:700}.tabs button[data-v=acc][aria-current=true] svg,.tabs button[data-v=home][aria-current=true] svg,.tabs button[data-v=cats][aria-current=true] svg{fill:currentColor}.tabs .tl{display:block;font-size:11.5px;margin-top:3px;line-height:1.2}
+.tabs button[aria-current=true]{color:#dc5040!important;font-weight:700}.tabs button[data-v=acc][aria-current=true] svg,.tabs button[data-v=home][aria-current=true] svg,.tabs button[data-v=cats][aria-current=true] svg{fill:currentColor}.tabs .tl{display:block;font-size:11.5px;margin-top:3px;line-height:1.2}
 .bdg{position:absolute;top:2px;right:50%;margin-right:-22px;background:var(--ora);color:#fff;font-size:11px;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center}
 .sh{position:fixed;inset:0;background:rgba(10,10,30,.55);display:none;align-items:center;justify-content:center;z-index:9;padding:20px}.sh.on{display:flex}
 .pn{background:var(--bg);width:100%;max-width:400px;border-radius:14px;padding:26px 18px;text-align:center}
@@ -357,7 +357,7 @@ m:'<path d="M3 9h7M3 14h5M3 19h7"/><circle cx="18.5" cy="12.5" r="5.5"/><path d=
 f:'<path d="M14 23.2s-8.7-5.4-8.7-11.5A4.9 4.9 0 0 1 14 8.9a4.9 4.9 0 0 1 8.7 2.8c0 6.1-8.7 11.5-8.7 11.500z"/>',
 a:'<circle cx="14" cy="9.5" r="4.3"/><path d="M5.3 23c0-4.7 3.8-7.6 8.7-7.6s8.7 2.9 8.7 7.600z"/>',
 c:'<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M20.77 19.23 L19.54 19.23 L18.62 20.46 L18.62 21.69 L20.15 22.92 L21.08 22.62 L22.00 21.38 L21.38 19.54ZM11.54 19.23 L10.62 20.15 L10.62 21.69 L11.23 22.62 L13.08 22.62 L13.69 21.69 L13.69 20.15 L12.77 19.23ZM2.00 5.08 L2.00 6.31 L4.77 6.31 L5.69 7.23 L7.85 13.08 L8.46 14.00 L8.46 14.62 L9.08 15.54 L9.08 16.15 L10.00 17.69 L11.23 18.31 L20.77 18.31 L21.69 18.00 L22.92 16.77 L22.92 16.15 L25.38 10.62 L25.38 10.00 L24.15 10.00 L23.85 10.31 L21.38 16.15 L20.46 16.77 L11.85 16.77 L11.23 16.46 L10.31 15.23 L6.92 6.00 L6.00 5.08 L5.08 4.77 L2.31 4.77Z"/>'};
-function tabIcon(k,n){var t=(n===null||n===undefined||n===0)?'':'<circle cx="21.5" cy="5.5" r="6" fill="#ef5b2b" stroke="none"/><text x="21.5" y="8.6" text-anchor="middle" font-size="'+(n>9?8.5:10.5)+'" font-weight="700" fill="#fff" stroke="none">'+(n>99?"99+":n)+'</text>';return '<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+TI[k]+t+'</svg>'}
+function tabIcon(k,n){var t=(n===null||n===undefined||n===0)?'':'<circle cx="21.5" cy="5.5" r="6" fill="#dc5040" stroke="none"/><text x="21.5" y="8.6" text-anchor="middle" font-size="'+(n>9?8.5:10.5)+'" font-weight="700" fill="#fff" stroke="none">'+(n>99?"99+":n)+'</text>';return '<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+TI[k]+t+'</svg>'}
 function vCats(){var h='<div class="box"><h2>تسوّق حسب القسم</h2><div class="cl">';
 Object.keys(ST).forEach(function(k){var L=S.P.filter(function(p){return p.store===k}),im=L.filter(function(p){return p.hasImg})[0],open=S.cx===k;
 h+='<div class="cr"><button class="ch" data-a="cx" data-v="'+k+'" aria-expanded="'+open+'"><span class="ct">'+(im?'<img alt="" src="'+__img(im.id)+'">':'<span class="em">'+SI[k]+'</span>')+'</span><b>'+esc(ST[k].n)+'</b><i class="cv"></i></button>';
