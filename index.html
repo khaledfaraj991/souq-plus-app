@@ -383,7 +383,7 @@ if(!L.length)h+='<div class="empty" style="padding:10px">لا توجد منتج�
 h+='</div>'}
 h+='</div>'});
 return h+'</div></div>'}
-function render(){var v=S.view,h="";$("stores").innerHTML=(v==="home"||v==="cats")?MTABS.map(function(x){return '<button data-a="mtab" data-v="'+esc(x[0])+'" aria-pressed="'+((S.mtab||"كل")===x[0])+'">'+esc(x[0])+'</button>'}).join(""):Object.keys(ST).map(function(k){return '<button data-a="store" data-v="'+k+'" aria-pressed="'+(k===S.store)+'">'+ST[k].n+'</button>'}).join("");
+function render(){var v=S.view,h="";$("stores").innerHTML=(v==="home"||v==="cats")?MTABS.map(function(x){return '<button data-a="mtab" data-v="'+esc(x[0])+'" aria-pressed="'+((S.mtab||"كل")===x[0])+'">'+esc(x[0])+'</button>'}).join(""):"";
 h=v==="home"?vHome():v==="cats"?vCats():v==="mcat"?vMcat():v==="search"?vSearch():v==="vis"?vVis():v==="favs"?vFavs():v==="pd"?vPd():v==="cart"?vCart():v==="checkout"?vCheckout():v==="track"?vTrack():v==="store"?vStore():v==="mer"?vMer():v==="add"?vAdd():v==="adm"?vAdm():vAcc();
 $("main").innerHTML=h;bnInit();tintAll();document.querySelector(".top").classList.toggle("ov",v==="home"&&BN.length>0);document.body.dataset.lx=S.lx;var n=count(),T=[["home","h","متجر"],["cats","m","الفئات"],["cart","c","حقيبة التسوق"],["acc","a","أنا"]];
 $("tabs").innerHTML=T.map(function(t){var on=v===t[0]||(t[0]==="acc"&&(v==="mer"||v==="add"||v==="adm"))||(t[0]==="home"&&(v==="search"||v==="pd"||v==="vis"))||(t[0]==="cart"&&v==="checkout");return '<button data-a="tab" data-v="'+t[0]+'"'+(on?' aria-current="true"':"")+' aria-label="'+t[2]+'"><span class="ti">'+tabIcon(t[1],t[0]==="cart"?n:null)+'</span><span class="tl">'+t[2]+'</span></button>'}).join("");
