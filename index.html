@@ -74,7 +74,7 @@ body[data-lx=soft] .grid.lay-grid .card .ph{height:auto;aspect-ratio:1/1;margin-
 .sec{padding:0 14px}
 .card{position:relative}
 .bell{flex:none;position:relative;background:none;border:0;border-radius:8px;color:#0f1111;font:inherit;font-size:15px;min-width:36px;height:38px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.bell b{position:absolute;top:-6px;right:-6px;background:var(--ora);color:#fff;font-size:11px;border-radius:9px;min-width:17px;height:17px;display:none;align-items:center;justify-content:center}
+.bell:active,.bell:active svg{color:#ef5b2b}.bell:active path{fill:#ef5b2b;stroke:#ef5b2b}.bell b{position:absolute;top:-6px;right:-6px;background:var(--ora);color:#fff;font-size:11px;border-radius:9px;min-width:17px;height:17px;display:none;align-items:center;justify-content:center}
 .trk{display:flex;margin:10px 0 4px}.trk div{flex:1;text-align:center;font-size:11px;color:var(--mute)}
 .trk div:before{content:"";display:block;width:14px;height:14px;border-radius:50%;background:var(--line);margin:0 auto 4px}
 .trk div.on{color:var(--ok);font-weight:700}.trk div.on:before{background:var(--ok)}
@@ -377,6 +377,7 @@ var u=S.nots.filter(function(x){return x.ts>S.seen}).length;$("bb").textContent=
 if(S.view==="add")wireAdd()}
 
 /* ---- البيانات ---- */
+function pollNots(){if(!S.tok||!S.user)return;api("GET","/api/notifications").then(function(r){S.nots=r.notifications;var u=S.nots.filter(function(x){return x.ts>S.seen}).length;$("bb").textContent=u;$("bb").style.display=u?"flex":"none"}).catch(function(){})}setInterval(pollNots,30000);
 function loadProducts(){return api("GET","/api/products").then(function(r){S.P=r.products;S.map={};S.P.forEach(function(p){S.map[p.id]=p})})}
 function loadUser(){if(!S.tok){S.user=null;return Promise.resolve()}return Promise.all([api("GET","/api/me"),api("GET","/api/orders?role=buyer"),api("GET","/api/orders?role=seller"),api("GET","/api/notifications")]).then(function(r){S.user=r[0].user;S.orders=r[1].orders;S.sorders=r[2].orders;S.nots=r[3].notifications;return S.user.admin?Promise.all([api("GET","/api/orders?role=admin"),api("GET","/api/admin/summary"),api("GET","/api/admin/merchants"),api("GET","/api/admin/banners")]).then(function(a){S.aorders=a[0].orders;S.adm=a[1];S.mers=a[2].merchants;BN=a[3].banners}):S.user.staff?api("GET","/api/staff/pending").then(function(r){S.stfP=r.products}):S.user.merchant?api("GET","/api/products?mine=1").then(function(r){S.myP=r.products}):0}).catch(function(e){if(/سجّل|401/.test(e.message)){S.tok="";S.user=null;save()}})}
 function refresh(){return Promise.all([loadProducts(),loadUser(),loadBanners()]).then(render)}
