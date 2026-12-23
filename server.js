@@ -6,7 +6,7 @@ const { AsyncLocalStorage } = require('async_hooks'), { openDb } = require('./db
 const PORT = Number(process.env.PORT) || 3000;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MOCK_PAY = process.env.MOCK_PAY !== '0';   // 1 = بوابة دفع تجريبية، 0 = إيقاف الفيزا (كاش فقط) إلى أن تربط بوابة حقيقية
-const COMM_BPS = 1000, AUTO_DAYS = 7, SESSION_DAYS = 30, MAX_BODY = 1.2e6;
+const COMM_BPS = 1000, AUTO_DAYS = 7, SESSION_DAYS = 30, MAX_BODY = 6e6;
 const AMMAN = ['وسط البلد','جبل عمان','جبل الحسين','الشميساني','عبدون','الدوار السابع','دير غبار','الصويفية','خلدا','تلاع العلي','الجبيهة','صويلح','شفا بدران','طبربور','ماركا','النزهة','الهاشمي الشمالي','أبو نصير','مرج الحمام','أم أذينة','منطقة أخرى داخل عمان'];
 const STORES = ['clothes', 'home', 'books', 'food', 'courses', 'other'];
 
