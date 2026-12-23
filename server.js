@@ -8,7 +8,8 @@ const PUSH_SUBJECT = process.env.VAPID_SUBJECT || 'https://souq-plus.onrender.co
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
-const MOCK_PAY = process.env.MOCK_PAY !== '0';   // 1 = بوابة دفع تجريبية، 0 = إيقاف الفيزا (كاش فقط) إلى أن تربط بوابة حقيقية
+const MOCK_PAY = process.env.MOCK_PAY !== '0';
+const CASH_ON = process.env.CASH !== '0';   // 0 = إيقاف الدفع كاش (فيزا فقط) بعد ربط بوابة حقيقية   // 1 = بوابة دفع تجريبية، 0 = إيقاف الفيزا (كاش فقط) إلى أن تربط بوابة حقيقية
 const COMM_BPS = 1000, AUTO_DAYS = 7, SESSION_DAYS = 30, MAX_BODY = 6e6;
 const AMMAN = ['وسط البلد','جبل عمان','جبل الحسين','الشميساني','عبدون','الدوار السابع','دير غبار','الصويفية','خلدا','تلاع العلي','الجبيهة','صويلح','شفا بدران','طبربور','ماركا','النزهة','الهاشمي الشمالي','أبو نصير','مرج الحمام','أم أذينة','منطقة أخرى داخل عمان'];
 const STORES = ['clothes', 'home', 'books', 'food', 'courses', 'other'];
@@ -199,7 +200,7 @@ async function readBanners() {
 /* ---------- واجهة API ---------- */
 async function api(m, url, p, b, u, ip) {
   const q = url.searchParams; let mt;
-  if (p == '/api/config') return { zones: AMMAN, mock: MOCK_PAY, card: MOCK_PAY, commissionPct: COMM_BPS / 100 };
+  if (p == '/api/config') return { zones: AMMAN, mock: MOCK_PAY, card: MOCK_PAY, cash: CASH_ON, commissionPct: COMM_BPS / 100 };
 
   if (m == 'POST' && p == '/api/ping') {
     const id = String(b.id || '');
@@ -326,6 +327,7 @@ async function api(m, url, p, b, u, ip) {
     auth(u);
     const d = b.delivery || {}, method = b.pay == 'cash' ? 'cash' : 'card', groups = {};
     if (method == 'card' && !MOCK_PAY) throw bad('الدفع بالفيزا غير مفعّل حالياً، اختر الدفع كاش');
+    if (method == 'cash' && !CASH_ON) throw bad('الدفع كاش متوقف، ادفع بالفيزا');
     if (!Array.isArray(b.items) || !b.items.length || b.items.length > 100) throw bad('السلة فارغة');
     const dl = { mode: d.mode == 'pick' ? 'pick' : 'home', name: String(d.name || '').slice(0, 60), phone: String(d.phone || '').slice(0, 20), address: String(d.address || '').slice(0, 200), location: String(d.location || '').slice(0, 40), note: String(d.note || '').slice(0, 200) };
     return tx(async () => {
