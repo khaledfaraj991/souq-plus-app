@@ -99,6 +99,23 @@ const img = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: P1, qty: 0, opt: '' }], delivery: { mode: 'pick', name: 'z', phone: '079' } }, C); ck('qty 0 rejected', r.s == 400);
   r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: P1, qty: 1, opt: '' }], delivery: { mode: 'pick', name: 'z', phone: '079' } }, M1); ck('merchant cannot buy own product', r.s == 400);
   r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: 'nope', qty: 1, opt: '' }], delivery: { mode: 'pick', name: 'z', phone: '079' } }, C); ck('unknown product rejected', r.s == 400);
+  // ---- مواعيد التوصيل حسب المنطقة ----
+  {
+    const PD = await addApproved(M1, 'منتج توصيل ' + tag, 5000);
+    const dayOf = (iso) => new Date(iso + 'T00:00:00Z').getUTCDay();
+    const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+    const slotOf = async (oid) => (await call('GET', '/api/orders?role=buyer', null, C)).d.orders.find(x => x.id == oid).delivery;
+    r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: PD, qty: 1, opt: '' }], delivery: { mode: 'home', zone: 'عبدون', name: 'z', phone: '079', address: 'x' } }, C);
+    const sl = (await slotOf(r.d.orders[0].id)).slot;
+    ck('west zone gets a slot', r.s == 200 && !!sl && sl.group == 'غرب عمّان');
+    ck('west slot is Sunday or Wednesday', !!sl && [0, 3].includes(dayOf(sl.date)));
+    ck('slot is not in the past (Amman date)', !!sl && sl.date >= today);
+    r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: PD, qty: 1, opt: '' }], delivery: { mode: 'home', zone: 'الجبيهة', name: 'z', phone: '079', address: 'x' } }, C);
+    const sn = (await slotOf(r.d.orders[0].id)).slot;
+    ck('north zone slot is Tuesday or Saturday', !!sn && sn.group == 'شمال عمّان' && [2, 6].includes(dayOf(sn.date)));
+    r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: PD, qty: 1, opt: '' }], delivery: { mode: 'pick', name: 'z', phone: '079' } }, C);
+    ck('pickup order has no delivery slot', r.s == 200 && !(await slotOf(r.d.orders[0].id)).slot);
+  }
   // ---- الإشعارات على الهاتف ----
   r = await call('GET', '/api/push/key'); ck('push public key served (65 bytes)', r.s == 200 && Buffer.from(r.d.key, 'base64url').length == 65);
   r = await call('POST', '/api/push/subscribe', { subscription: { endpoint: 'http://insecure.example/x', keys: { p256dh: 'a', auth: 'b' } } }, C); ck('insecure endpoint rejected', r.s == 400);

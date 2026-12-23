@@ -13,6 +13,22 @@ const CASH_ON = process.env.CASH !== '0';   // 0 = إيقاف الدفع كاش 
 const COMM_BPS = 1000, AUTO_DAYS = 7, SESSION_DAYS = 30, MAX_BODY = 6e6;
 const AMMAN = ['وسط البلد','جبل عمان','جبل الحسين','الشميساني','عبدون','الدوار السابع','دير غبار','الصويفية','خلدا','تلاع العلي','الجبيهة','صويلح','شفا بدران','طبربور','ماركا','النزهة','الهاشمي الشمالي','أبو نصير','مرج الحمام','أم أذينة','منطقة أخرى داخل عمان'];
 const STORES = ['clothes', 'home', 'books', 'food', 'courses', 'other'];
+// أيام التوصيل حسب المنطقة (0 = الأحد ... 6 = السبت)، والطلب بعد ٦ مساءً يُرحَّل لليوم التالي
+const ZONE_GROUP = { 'جبل عمان': 'west', 'الشميساني': 'west', 'الدوار السابع': 'west', 'عبدون': 'west', 'خلدا': 'west', 'تلاع العلي': 'west', 'الصويفية': 'west', 'دير غبار': 'west',
+  'وسط البلد': 'east', 'جبل الحسين': 'east', 'صويلح': 'east', 'ماركا': 'east', 'النزهة': 'east', 'الهاشمي الشمالي': 'east', 'أبو نصير': 'east', 'مرج الحمام': 'east', 'منطقة أخرى داخل عمان': 'east',
+  'الجبيهة': 'north', 'أم أذينة': 'north', 'طبربور': 'north', 'شفا بدران': 'north' };
+const GROUP_DAYS = { west: [0, 3], east: [1, 4], north: [2, 6] }, GROUP_NAME = { west: 'غرب عمّان', east: 'شرق عمّان', north: 'شمال عمّان' };
+const DAY_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], CUTOFF_HOUR = 18;
+function deliverySlot(zone, now = Date.now()) {
+  const g = ZONE_GROUP[zone] || 'east';
+  const a = new Date(now + 3 * 3600e3);   // توقيت عمّان UTC+3 (بدون توقيت صيفي)
+  const afterCut = a.getUTCHours() >= CUTOFF_HOUR;
+  for (let i = afterCut ? 1 : 0; i < 15; i++) {
+    const d = new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate() + i));
+    if (GROUP_DAYS[g].includes(d.getUTCDay())) return { group: GROUP_NAME[g], date: d.toISOString().slice(0, 10), label: DAY_AR[d.getUTCDay()] + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1) };
+  }
+  return null;
+}
 
 const DB = openDb(process.env, DATA);
 const als = new AsyncLocalStorage();
@@ -346,7 +362,7 @@ async function api(m, url, p, b, u, ip) {
       const made = [];
       // أجرة توصيل واحدة لكل السلة مهما كان عدد التجار: تُحسب على مجموع المنتجات الملموسة وتُسجَّل على أول طلب ملموس
       const physSub = Object.values(groups).reduce((a, it) => a + it.filter(l => l.phys).reduce((s2, l) => s2 + l.qty * l.price, 0), 0);
-      if (physSub > 0 && dl.mode != 'pick') { if (!AMMAN.includes(String(d.zone || ''))) throw bad('اختر منطقتك في عمان، التوصيل متوفر داخل عمان فقط حالياً'); dl.zone = String(d.zone) }
+      if (physSub > 0 && dl.mode != 'pick') { if (!AMMAN.includes(String(d.zone || ''))) throw bad('اختر منطقتك في عمان، التوصيل متوفر داخل عمان فقط حالياً'); dl.zone = String(d.zone); dl.slot = deliverySlot(dl.zone) }
       let feeLeft = physSub > 0 && dl.mode != 'pick' ? (physSub >= 5e4 ? 0 : 2000) : 0;
       for (const sl of Object.keys(groups)) {
         const items = groups[sl], sub = items.reduce((s, l) => s + l.qty * l.price, 0), phys = items.some(l => l.phys), ship = phys ? feeLeft : 0;
@@ -498,7 +514,7 @@ async function api(m, url, p, b, u, ip) {
       let dl = {}, it = []; try { dl = JSON.parse(r.delivery || '{}') } catch (_) {} try { it = JSON.parse(r.items || '[]') } catch (_) {}
       if (!it.some(x => x.phys)) continue;
       const key = r.buyer + '|' + (dl.mode || '') + '|' + (dl.address || '') + '|' + (dl.phone || '');
-      if (!g.has(key)) g.set(key, { customer: dl.name || r.bname || '', phone: dl.phone || r.bphone || '', mode: dl.mode || 'home', zone: dl.zone || '', address: dl.address || '', location: dl.location || '', note: dl.note || '', cash: 0, stops: [] });
+      if (!g.has(key)) g.set(key, { customer: dl.name || r.bname || '', phone: dl.phone || r.bphone || '', mode: dl.mode || 'home', zone: dl.zone || '', slot: dl.slot || null, address: dl.address || '', location: dl.location || '', note: dl.note || '', cash: 0, stops: [] });
       const x = g.get(key);
       if (r.method == 'cash') x.cash += Number(r.total);
       x.stops.push({ order: String(r.id).slice(0, 6), store: r.sname || '', phone: r.sphone || '', status: r.status, items: it.filter(i => i.phys).map(i => i.name + ' × ' + i.qty).join('، ') });
