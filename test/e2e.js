@@ -10,8 +10,10 @@ r=await call('POST','/api/admin/merchants',{username:'Shop_1',password:'abc123',
 r=await call('POST','/api/login',{phone:'shop_1',password:'abc123'});ck('merchant login',r.s==200&&r.d.user.merchant);const Mt=r.d.token;
 const img='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 r=await call('POST','/api/products',{name:'منتج تاجر',descr:'d',price:20000,store:'home',cat:'مطبخ',image:img,stock:50},Mt);ck('merchant add product',r.s==200);const pid=r.d.id;
+r=await call('POST','/api/admin/products/'+pid+'/approve',{},A);ck('admin approves product',r.s==200);
+r=await call('GET','/api/products');const base=r.d.products.length;
 const ir=await fetch(B+'/img/'+pid);ck('image served',ir.status==200&&ir.headers.get('content-type')=='image/png');
-r=await call('GET','/api/products');ck('products list (seed+new)',r.d.products.length==40&&r.d.products.find(p=>p.id==pid).hasImg&&r.d.products.find(p=>p.id==pid).sname=='متجر أحمد');
+r=await call('GET','/api/products');ck('products list (seed+new)',r.d.products.length==base&&r.d.products.find(p=>p.id==pid).hasImg&&r.d.products.find(p=>p.id==pid).sname=='متجر أحمد');
 // cash order
 r=await call('POST','/api/orders',{pay:'cash',items:[{id:pid,qty:2,opt:''}],delivery:{mode:'home',name:'زبون',phone:'079',address:'عمان'}},C);ck('home order without zone rejected',r.s==400);r=await call('POST','/api/orders',{pay:'cash',items:[{id:pid,qty:2,opt:''}],delivery:{mode:'home',zone:'عبدون',name:'زبون',phone:'079',address:'عمان'}},C);ck('cash order',r.s==200&&r.d.orders[0].total==42000);const oc=r.d.orders[0].id;
 r=await call('GET','/api/orders?role=seller',null,Mt);ck('seller sees order, net 90%',r.d.orders.length==1&&r.d.orders[0].net==38000&&r.d.orders[0].commission==4000);
