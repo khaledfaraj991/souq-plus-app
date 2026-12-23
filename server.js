@@ -2,6 +2,9 @@
 /* خياري-Mychoice — خادم بدون أي مكتبات خارجية. يحتاج Node.js 22.5 أو أحدث (يستخدم SQLite المدمج). */
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { AsyncLocalStorage } = require('async_hooks'), { openDb } = require('./db');
+const push = require('./push');
+let VAPID = null;
+const PUSH_SUBJECT = process.env.VAPID_SUBJECT || 'https://souq-plus.onrender.com';
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -71,7 +74,22 @@ async function userByToken(t) { if (!t) return null; return await one('SELECT u.
 const rowOrd = r => r && Object.assign({}, r, { items: JSON.parse(r.items), delivery: JSON.parse(r.delivery) });
 async function ord(id) { const o = rowOrd(await one('SELECT * FROM orders WHERE id=?', id)); if (!o) throw bad('الطلب غير موجود', 404); return o }
 function saveOrd(o) { return run('UPDATE orders SET status=?,shipped_at=?,received_at=?,released_at=?,pay_ref=? WHERE id=?', o.status, o.shipped_at ?? null, o.received_at ?? null, o.released_at ?? null, o.pay_ref ?? null, o.id) }
-function log(oid, who, msg) { return run('INSERT INTO events(order_id,who,msg,ts) VALUES(?,?,?,?)', oid, who, msg, Date.now()) }
+function log(oid, who, msg) { return run('INSERT INTO events(order_id,who,msg,ts) VALUES(?,?,?,?)', oid, who, msg, Date.now()).then(() => { notifyPush(who, msg).catch(() => {}) }) }
+// إشعار على الهاتف: يُرسل بعد الحفظ، ولا يُنتظر، ولا يوقف الطلب إن فشل
+async function notifyPush(who, msg, only) {
+  if (!VAPID) return;
+  const subs = who === 'admin'
+    ? await DB.q('SELECT s.* FROM push_subs s JOIN users u ON u.id=s.user_id WHERE u.admin=1', [])
+    : /^(buyer|seller):/.test(who) ? await DB.q('SELECT * FROM push_subs WHERE user_id=?', [who.split(':')[1]]) : [];
+  const text = JSON.stringify({ title: 'خياري', body: String(msg).slice(0, 180), url: '/' });
+  for (const s of subs) {
+    if (only && s.endpoint !== only) continue;
+    try {
+      const st = await push.sendPush(s, text, VAPID, PUSH_SUBJECT);
+      if (st === 404 || st === 410) await DB.q('DELETE FROM push_subs WHERE endpoint=?', [s.endpoint]);
+    } catch (e) { console.error('push failed', e.message) }
+  }
+}
 async function post(oid, acc, amt, kind) { if (await one('SELECT 1 x FROM ledger WHERE order_id=? AND account=? AND kind=?', oid, acc, kind)) throw bad('قيد مكرر', 409); await run('INSERT INTO ledger(order_id,account,amount,kind,ts) VALUES(?,?,?,?,?)', oid, acc, amt, kind, Date.now()) }
 function st(o, from, to, col) { if (o.status != from) throw bad('لا تسمح حالة الطلب بهذه العملية', 409); o.status = to; if (col) o[col] = Date.now() }
 async function announce(o) {
@@ -144,6 +162,13 @@ async function init() {
   try { await run("ALTER TABLE products ADD COLUMN flash_end INTEGER DEFAULT 0") } catch (_) {}
   try { await run("ALTER TABLE users ADD COLUMN commission_bps INTEGER") } catch (_) {}
   try { await run("ALTER TABLE orders ADD COLUMN comm_bps INTEGER") } catch (_) {}
+  await run("CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created INTEGER)");
+  await run("CREATE INDEX IF NOT EXISTS ix_push_user ON push_subs(user_id)");
+  {
+    let vr = await one("SELECT v FROM meta WHERE k='vapid'");
+    if (!vr) { await run("INSERT INTO meta(k,v) VALUES('vapid',?)", JSON.stringify(push.genVapid())); vr = await one("SELECT v FROM meta WHERE k='vapid'") }
+    VAPID = JSON.parse(vr.v);
+  }
   if (!(await one("SELECT v FROM meta WHERE k='seeded'"))) await tx(async () => { await seed(); await run("INSERT INTO meta(k,v) VALUES('seeded','1')") });
   await run("UPDATE users SET name='صاحب المنصة' WHERE admin=1 AND name='المسؤول'");
   if (!(await one('SELECT 1 x FROM users WHERE admin=1'))) {
@@ -412,6 +437,21 @@ async function api(m, url, p, b, u, ip) {
     }
     return { merchants: await all('SELECT id,username,store_name,COALESCE(commission_bps,' + COMM_BPS + ') AS commission_bps FROM users WHERE merchant=1 AND admin=0 ORDER BY created DESC') };
   }
+  if (p == '/api/push/key') return { key: VAPID ? VAPID.pub : '' };
+  if (m == 'POST' && p == '/api/push/subscribe') {
+    auth(u);
+    const sb = b.subscription || {}, ep = String(sb.endpoint || ''), k = sb.keys || {};
+    if (!/^https:\/\//.test(ep) || ep.length > 2000 || !k.p256dh || !k.auth) throw bad('الاشتراك غير صالح');
+    await run('INSERT INTO push_subs(endpoint,user_id,p256dh,auth,created) VALUES(?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth', ep, u.id, String(k.p256dh), String(k.auth), Date.now());
+    return { ok: true };
+  }
+  if (m == 'POST' && p == '/api/push/test') {
+    auth(u);
+    const mine = await all('SELECT * FROM push_subs WHERE user_id=?', u.id);
+    const res = [];
+    for (const s of mine) { try { res.push(await push.sendPush(s, JSON.stringify({ title: 'خياري', body: 'اختبار: الإشعارات تعمل ✅', url: '/' }), VAPID, PUSH_SUBJECT)) } catch (e) { res.push('error') } }
+    return { devices: mine.length, statuses: res };
+  }
   if (p == '/api/notifications') {
     auth(u);
     return { notifications: await all('SELECT * FROM events WHERE who=? OR who=? OR (?=1 AND who=?) ORDER BY id DESC LIMIT 60', 'buyer:' + u.id, 'seller:' + u.id, u.admin ? 1 : 0, 'admin') };
@@ -496,7 +536,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x'), p = url.pathname, m = req.method, ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     if (m == 'GET' && (p == '/' || p == '/index.html')) return send(res, 200, fs.readFileSync(INDEX), 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
-    const ASSETS = { '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], '/icon-192.png': ['icon-192.png', 'image/png'], '/icon-512.png': ['icon-512.png', 'image/png'], '/apple-touch-icon.png': ['apple-touch-icon.png', 'image/png'] };
+    const ASSETS = { '/sw.js': ['sw.js', 'application/javascript'], '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], '/icon-192.png': ['icon-192.png', 'image/png'], '/icon-512.png': ['icon-512.png', 'image/png'], '/apple-touch-icon.png': ['apple-touch-icon.png', 'image/png'] };
     if (m == 'GET' && ASSETS[p]) return send(res, 200, fs.readFileSync(path.join(__dirname, 'assets', ASSETS[p][0])), ASSETS[p][1], { 'Cache-Control': 'no-cache' });
     let mt;
     if (m == 'GET' && (mt = /^\/cimg\/([\w-]+)\/(\d+)$/.exec(p))) {

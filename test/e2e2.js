@@ -99,6 +99,35 @@ const img = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: P1, qty: 0, opt: '' }], delivery: { mode: 'pick', name: 'z', phone: '079' } }, C); ck('qty 0 rejected', r.s == 400);
   r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: P1, qty: 1, opt: '' }], delivery: { mode: 'pick', name: 'z', phone: '079' } }, M1); ck('merchant cannot buy own product', r.s == 400);
   r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: 'nope', qty: 1, opt: '' }], delivery: { mode: 'pick', name: 'z', phone: '079' } }, C); ck('unknown product rejected', r.s == 400);
+  // ---- الإشعارات على الهاتف ----
+  r = await call('GET', '/api/push/key'); ck('push public key served (65 bytes)', r.s == 200 && Buffer.from(r.d.key, 'base64url').length == 65);
+  r = await call('POST', '/api/push/subscribe', { subscription: { endpoint: 'http://insecure.example/x', keys: { p256dh: 'a', auth: 'b' } } }, C); ck('insecure endpoint rejected', r.s == 400);
+  r = await call('POST', '/api/push/subscribe', { subscription: { endpoint: 'https://push.example/sub/1', keys: { p256dh: 'a', auth: 'b' } } }, C); ck('subscribe without login rejected', (await call('POST', '/api/push/subscribe', { subscription: { endpoint: 'https://push.example/sub/1', keys: { p256dh: 'a', auth: 'b' } } })).s == 401);
+  const dummy = { endpoint: 'https://push.example/sub/' + tag, keys: { p256dh: require('crypto').createECDH('prime256v1').generateKeys() || '', auth: 'AAAAAAAAAAAAAAAAAAAAAA' } };
+  { const ec = require('crypto').createECDH('prime256v1'); ec.generateKeys(); dummy.keys.p256dh = ec.getPublicKey().toString('base64url'); }
+  r = await call('POST', '/api/push/subscribe', { subscription: dummy }, C); ck('subscribe saved', r.s == 200);
+  r = await call('POST', '/api/push/subscribe', { subscription: dummy }, C); ck('re-subscribe updates, no duplicate', r.s == 200);
+  r = await call('POST', '/api/push/test', {}, C); ck('push test runs for each device (unreachable host is caught)', r.s == 200 && r.d.devices >= 1 && r.d.statuses.length == r.d.devices);
+  r = await call('POST', '/api/orders', { pay: 'cash', items: [{ id: P1, qty: 1, opt: '' }], delivery: { mode: 'pick', name: 'z', phone: '079' } }, C); ck('order works while a push fails in background', r.s == 200);
+  // ---- اختبار تشفير Web Push وتوقيع VAPID ----
+  {
+    const crypto = require('crypto'), push = require('../push');
+    const k = push.genVapid(), ua = crypto.createECDH('prime256v1'); ua.generateKeys();
+    const auth = crypto.randomBytes(16).toString('base64url');
+    const body = push.encryptPayload('مرحبا', ua.getPublicKey().toString('base64url'), auth);
+    const salt = body.subarray(0, 16), idl = body[20], asPub = body.subarray(21, 21 + idl), ct = body.subarray(21 + idl);
+    const hk = (i, s, n, l) => Buffer.from(crypto.hkdfSync('sha256', i, s, n, l));
+    const ikm = hk(ua.computeSecret(asPub), Buffer.from(auth, 'base64url'), Buffer.concat([Buffer.from('WebPush: info\0'), ua.getPublicKey(), asPub]), 32);
+    const cek = hk(ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16), nonce = hk(ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12);
+    const dc = crypto.createDecipheriv('aes-128-gcm', cek, nonce); dc.setAuthTag(ct.subarray(ct.length - 16));
+    const pt = Buffer.concat([dc.update(ct.subarray(0, ct.length - 16)), dc.final()]);
+    ck('web push payload decrypts to original text', pt.subarray(0, pt.length - 1).toString('utf8') == 'مرحبا' && pt[pt.length - 1] == 2);
+    const auth2 = push.vapidAuth('https://fcm.googleapis.com/fcm/send/x', k, 'https://souq-plus.onrender.com');
+    const jwt = auth2.match(/t=([^,]+)/)[1], [h, bd, sg] = jwt.split('.');
+    const pub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from('3059301306072a8648ce3d020106082a8648ce3d030107034200', 'hex'), Buffer.from(k.pub, 'base64url')]), format: 'der', type: 'spki' });
+    ck('VAPID JWT signature verifies', crypto.verify('sha256', Buffer.from(h + '.' + bd), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sg, 'base64url')));
+    ck('VAPID aud is push service origin', JSON.parse(Buffer.from(bd, 'base64url')).aud == 'https://fcm.googleapis.com');
+  }
   console.log(fails ? `\n${fails} FAILED` : '\nall extra checks passed');
   process.exitCode = fails ? 1 : 0;
 })();
