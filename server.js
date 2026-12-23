@@ -54,12 +54,12 @@ const hp = (pw, salt) => new Promise((ok, no) => crypto.scrypt(pw, salt, 64, (e,
 const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y) };
 const dg = s => String(s || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776);
 const M = f => f / 1000 + ' د.أ';
-const split = (total, ship) => { const c = Math.round((total - (ship || 0)) * COMM_BPS / 10000); return { commission: c, seller: total - c } };
+const split = (total, ship, bps) => { const c = Math.round((total - (ship || 0)) * (bps ?? COMM_BPS) / 10000); return { commission: c, seller: total - c } };
 function emo(s, c) { return ({ 'أحذية': '👟', 'إكسسوارات': '🕶️', 'ملابس': '👕', 'كتب': '📚', 'قرطاسية': '✏️', 'مطبخ': '🍳', 'تنظيف': '🧽', 'مفروشات': '🛏️', 'ديكور': '🏺', 'أجهزة منزلية': '🔌' })[c] || ({ home: '🏠', books: '📚', food: '🍽️', courses: '🎓', clothes: '👕' })[s] || '📦' }
 
 /* ---------- المستخدمون والجلسات ---------- */
 async function sinfo(id) { const u = await one('SELECT name,store_name FROM users WHERE id=?', id); return u ? { name: u.store_name || u.name } : { name: 'خياري-Mychoice' } }
-function pub(u) { return { id: u.id, name: u.name, phone: u.phone || '', username: u.username || '', admin: !!u.admin, merchant: !!(u.merchant || u.admin), staff: !!u.staff, payout_to: u.payout_to || '', store_name: u.store_name || '' } }
+function pub(u) { return { id: u.id, name: u.name, phone: u.phone || '', username: u.username || '', admin: !!u.admin, merchant: !!(u.merchant || u.admin), staff: !!u.staff, payout_to: u.payout_to || '', store_name: u.store_name || '', commission_pct: (u.commission_bps ?? COMM_BPS) / 100 } }
 function auth(u) { if (!u) throw bad('سجّل الدخول أولاً', 401); return u }
 function adm(u) { if (!auth(u).admin) throw bad('للمسؤول فقط', 403) }
 function staffOrAdmin(u) { if (!(auth(u).admin || u.staff)) throw bad('لموظف المراجعة أو المسؤول فقط', 403) }
@@ -83,7 +83,7 @@ async function announce(o) {
 async function fund(o) { if (o.status != 'PENDING') return; st(o, 'PENDING', 'FUNDED'); await post(o.id, 'external:buyer', -o.total, 'fund'); await post(o.id, 'escrow', o.total, 'fund'); await announce(o) }
 async function release(id, from) {
   from = from || ['SHIPPED']; const o = await ord(id); if (!from.includes(o.status)) throw bad('لا تسمح حالة الطلب بهذه العملية', 409);
-  const r = split(o.total, o.shipping), s = id.slice(0, 6);
+  const r = split(o.total, o.shipping, o.comm_bps), s = id.slice(0, 6);
   if (o.method == 'card') {
     await post(id, 'escrow', -o.total, 'release'); await post(id, 'platform:commission', r.commission, 'commission'); await post(id, 'seller:' + o.seller, r.seller, 'seller_net');
     await run('INSERT INTO payouts(order_id,seller,amount,status,ref) VALUES(?,?,?,?,?)', id, o.seller, r.seller, 'PENDING', 'po_' + uid());
@@ -142,6 +142,8 @@ async function init() {
   try { await run("ALTER TABLE products ADD COLUMN reject_note TEXT DEFAULT ''") } catch (_) {}
   try { await run("ALTER TABLE products ADD COLUMN flash_price INTEGER DEFAULT 0") } catch (_) {}
   try { await run("ALTER TABLE products ADD COLUMN flash_end INTEGER DEFAULT 0") } catch (_) {}
+  try { await run("ALTER TABLE users ADD COLUMN commission_bps INTEGER") } catch (_) {}
+  try { await run("ALTER TABLE orders ADD COLUMN comm_bps INTEGER") } catch (_) {}
   if (!(await one("SELECT v FROM meta WHERE k='seeded'"))) await tx(async () => { await seed(); await run("INSERT INTO meta(k,v) VALUES('seeded','1')") });
   await run("UPDATE users SET name='صاحب المنصة' WHERE admin=1 AND name='المسؤول'");
   if (!(await one('SELECT 1 x FROM users WHERE admin=1'))) {
@@ -315,7 +317,8 @@ async function api(m, url, p, b, u, ip) {
         const items = groups[sl], sub = items.reduce((s, l) => s + l.qty * l.price, 0), phys = items.some(l => l.phys), ship = phys ? feeLeft : 0;
         if (phys) feeLeft = 0;
         const o = { id: uid(), buyer: u.id, seller: sl, items, delivery: dl, total: sub + ship, shipping: ship, status: method == 'cash' ? 'FUNDED' : 'PENDING', pay_ref: method == 'card' ? 'pay_' + uid() : null, method, created: Date.now(), shipped_at: null, received_at: null, released_at: null };
-        await run('INSERT INTO orders(id,buyer,seller,items,delivery,total,shipping,status,pay_ref,method,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)', o.id, o.buyer, o.seller, JSON.stringify(items), JSON.stringify(dl), o.total, o.shipping, o.status, o.pay_ref, method, o.created);
+        const sr = await one('SELECT commission_bps FROM users WHERE id=?', sl); o.comm_bps = sr && sr.commission_bps != null ? sr.commission_bps : COMM_BPS;
+        await run('INSERT INTO orders(id,buyer,seller,items,delivery,total,shipping,status,pay_ref,method,created,comm_bps) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', o.id, o.buyer, o.seller, JSON.stringify(items), JSON.stringify(dl), o.total, o.shipping, o.status, o.pay_ref, method, o.created, o.comm_bps);
         if (method == 'cash') { await announce(o); await saveOrd(o) }
         made.push(o);
       }
@@ -332,7 +335,7 @@ async function api(m, url, p, b, u, ip) {
     const sel = "SELECT o.*, COALESCE(NULLIF(s.store_name,''), s.name, 'خياري-Mychoice') AS sname FROM orders o LEFT JOIN users s ON s.id=o.seller";
     const rows = await (role == 'admin' ? all(sel + ' ORDER BY o.created DESC LIMIT 200') : all(sel + ' WHERE o.' + (role == 'seller' ? 'seller' : 'buyer') + '=? ORDER BY o.created DESC LIMIT 200', u.id));
     const orders = [];
-    for (const r of rows) { const { sname, ...row } = r, o = rowOrd(row), s = split(o.total, o.shipping); orders.push(Object.assign({}, o, { commission: s.commission, net: s.seller, pickup: { name: sname } })) }
+    for (const r of rows) { const { sname, ...row } = r, o = rowOrd(row), s = split(o.total, o.shipping, o.comm_bps); orders.push(Object.assign({}, o, { commission: s.commission, net: s.seller, pickup: { name: sname } })) }
     return { orders };
   }
   if (m == 'POST' && (mt = /^\/api\/orders\/([^/]+)\/(ship|receive|dispute)$/.exec(p))) {
@@ -390,12 +393,16 @@ async function api(m, url, p, b, u, ip) {
     }
     if (m == 'PUT') {
       const mu = await one('SELECT id FROM users WHERE id=? AND merchant=1 AND admin=0', String(b.id || '')); if (!mu) throw bad('التاجر غير موجود', 404);
+      if (b.commission_pct !== undefined) {
+        const cp = Number(b.commission_pct); if (!Number.isFinite(cp) || cp < 0 || cp > 50) throw bad('العمولة بين ٠ و٥٠٪');
+        await run('UPDATE users SET commission_bps=? WHERE id=?', Math.round(cp * 100), mu.id); return { ok: true };
+      }
       const np = String(b.password || ''); if (np.length < 6 || np.length > 200) throw bad('كلمة السر لا تقل عن ٦ أحرف');
       const salt = rnd(8), h = await hp(np, salt);
       await tx(async () => { await run('UPDATE users SET salt=?,pw=? WHERE id=?', salt, h, mu.id); await run('DELETE FROM sessions WHERE user_id=?', mu.id) });
       return { ok: true };
     }
-    return { merchants: await all('SELECT id,username,store_name FROM users WHERE merchant=1 AND admin=0 ORDER BY created DESC') };
+    return { merchants: await all('SELECT id,username,store_name,COALESCE(commission_bps,' + COMM_BPS + ') AS commission_bps FROM users WHERE merchant=1 AND admin=0 ORDER BY created DESC') };
   }
   if (p == '/api/notifications') {
     auth(u);
