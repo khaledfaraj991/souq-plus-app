@@ -9,5 +9,5 @@ if [ "$1" = turso ]; then
 fi
 node server.js > $D/srv.log 2>&1 & SP=$!
 sleep 3
-node test/e2e.js; BASE=http://localhost:$PORT node test/e2e2.js; echo "--- server log"; head -8 $D/srv.log
+node test/e2e.js; BASE=http://localhost:$PORT node test/e2e2.js; BASE=http://localhost:$PORT node test/support.js; echo "--- server log"; head -8 $D/srv.log
 kill $SP $MP 2>/dev/null

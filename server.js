@@ -48,7 +48,9 @@ const SCHEMA = [
 "CREATE INDEX IF NOT EXISTS ix_events_who ON events(who)",
 "CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id)",
 "CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT, rating INTEGER NOT NULL, comment TEXT DEFAULT '', verified INTEGER DEFAULT 0, created INTEGER, UNIQUE(product_id, user_id))",
-"CREATE INDEX IF NOT EXISTS ix_reviews_product ON reviews(product_id)"
+"CREATE INDEX IF NOT EXISTS ix_reviews_product ON reviews(product_id)",
+"CREATE TABLE IF NOT EXISTS support_msgs(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, from_who TEXT NOT NULL, body TEXT NOT NULL, ts INTEGER NOT NULL, read_admin INTEGER DEFAULT 0)",
+"CREATE INDEX IF NOT EXISTS ix_support_user ON support_msgs(user_id, id)"
 ];
 
 /* ---------- أدوات ---------- */
@@ -211,6 +213,27 @@ async function readBanners() {
   const kept = all.filter(b => !(b.to && t > b.to));
   if (kept.length !== all.length) await run("INSERT OR REPLACE INTO meta(k,v) VALUES('banners',?)", JSON.stringify(kept));
   return kept;
+}
+
+/* ---------- خدمة العملاء (شات + رد آلي) ---------- */
+const SUP_ACTIONS = { track: 'وين طلبي؟', damaged: 'المنتج وصل غلط أو تالف', payment: 'مشكلة بالدفع', human: 'كلمني أحد من الفريق' };
+const SUP_OPEN = 'وسيتم الرد عليك من قبل الفريق لما يكون متاحاً.';
+const SUP_CLOSED = 'سيتم الرد عليك من قبل فريق خدمة العملاء من الساعة 8 إلى الساعة 4.';
+// الدوام بتوقيت عمّان (UTC+3): من ٨ الصباح حتى ٤ العصر، ما عدا الجمعة
+function supIsOpen() { const d = new Date(Date.now() + 3 * 36e5), day = d.getUTCDay(), h = d.getUTCHours(); return day !== 5 && h >= 8 && h < 16 }
+function supTail() { return supIsOpen() ? SUP_OPEN : SUP_CLOSED }
+async function supThread(uid) { return (await all('SELECT id,from_who,body,ts FROM support_msgs WHERE user_id=? ORDER BY id DESC LIMIT 60', uid)).reverse() }
+async function supBot(u, act) {
+  if (act == 'track') {
+    const rows = await all('SELECT id,status FROM orders WHERE buyer=? ORDER BY created DESC LIMIT 3', u.id);
+    if (!rows.length) return 'لم يتم العثور على طلبات في حسابك. في حال تم الطلب من حساب آخر، يُرجى تسجيل الدخول إليه.';
+    const L = { PENDING: 'بانتظار الدفع', FUNDED: 'مدفوع وبانتظار الشحن', SHIPPED: 'تم الشحن', RELEASED: 'تم الاستلام', DISPUTED: 'نزاع مفتوح', REFUNDED: 'أُعيد المبلغ' };
+    return 'آخر طلباتك:\n' + rows.map(r => '• #' + r.id.slice(0, 6) + ': ' + (L[r.status] || r.status)).join('\n') + '\n\nتفاصيل كل طلب متوفرة في صفحة "طلباتي" داخل حسابك.';
+  }
+  if (act == 'damaged') return 'نأسف لذلك. من صفحة "طلباتي"، افتح الطلب واضغط «⚠️ لم أستلمه / مشكلة بالطلب»، وسيتم مراجعة الموضوع من قبل الفريق. إذا لم يصل الطلب بعد، يُرجى الضغط على «كلمني أحد من الفريق». ' + supTail();
+  if (act == 'payment') return 'إذا كان الدفع نقداً عند الاستلام، فلا يوجد مبلغ يُدفع إلكترونياً الآن. إذا كانت هناك مشكلة في المبلغ، يُرجى الضغط على «كلمني أحد من الفريق». ' + supTail();
+  if (act == 'human') return 'تم تحويل رسالتك إلى فريق خدمة العملاء. ' + supTail();
+  return 'تم استلام رسالتك. ' + supTail();
 }
 
 /* ---------- واجهة API ---------- */
@@ -533,6 +556,37 @@ async function api(m, url, p, b, u, ip) {
     const dv = await one('SELECT COUNT(*) AS devices, COALESCE(SUM(standalone),0) AS installed, COALESCE(SUM(CASE WHEN last>=? THEN 1 ELSE 0 END),0) AS active FROM devices', Date.now() - 864e5);
     const pendingProducts = await all('SELECT id,name,price,cat FROM products WHERE approved=0 ORDER BY created DESC LIMIT 50');
     return { pendingProducts, ledger: await all('SELECT account,SUM(amount) AS balance FROM ledger GROUP BY account'), counts: await all('SELECT status,COUNT(*) AS n FROM orders GROUP BY status'), pendingPayouts: (await one("SELECT COUNT(*) AS n FROM payouts WHERE status='PENDING'")).n, stats: { devices: Number(dv.devices), installed: Number(dv.installed), active: Number(dv.active) } };
+  }
+  if (p == '/api/support') {
+    auth(u);
+    if (m == 'GET') return { messages: await supThread(u.id) };
+    if (m == 'POST') {
+      limit('sup:' + u.id, 30, 6e5);
+      const act = String(b.action || ''), text = String(b.text || '').trim().slice(0, 1000);
+      if (act && !SUP_ACTIONS[act]) throw bad('خيار غير معروف');
+      if (!act && !text) throw bad('اكتب رسالتك أولاً');
+      const body = act ? SUP_ACTIONS[act] : text;
+      await run('INSERT INTO support_msgs(user_id,from_who,body,ts,read_admin) VALUES(?,?,?,?,0)', u.id, 'user', body, Date.now());
+      await run('INSERT INTO support_msgs(user_id,from_who,body,ts,read_admin) VALUES(?,?,?,?,1)', u.id, 'bot', await supBot(u, act), Date.now());
+      return { messages: await supThread(u.id) };
+    }
+  }
+  if (p == '/api/admin/support') {
+    adm(u);
+    return { threads: await all("SELECT s.user_id AS user_id, COALESCE(NULLIF(x.name,''), x.username, '—') AS name, x.phone AS phone, MAX(s.ts) AS last_ts, SUM(CASE WHEN s.from_who='user' AND s.read_admin=0 THEN 1 ELSE 0 END) AS unread, (SELECT y.body FROM support_msgs y WHERE y.user_id=s.user_id ORDER BY y.id DESC LIMIT 1) AS last_body FROM support_msgs s JOIN users x ON x.id=s.user_id GROUP BY s.user_id ORDER BY last_ts DESC LIMIT 100") };
+  }
+  if (m == 'POST' && (mt = /^\/api\/admin\/support\/([^/]+)$/.exec(p))) {
+    adm(u);
+    const text = String(b.text || '').trim().slice(0, 1000);
+    if (!text) throw bad('اكتب الرد أولاً');
+    if (!await one('SELECT 1 x FROM users WHERE id=?', mt[1])) throw bad('الزبون غير موجود', 404);
+    await run('INSERT INTO support_msgs(user_id,from_who,body,ts,read_admin) VALUES(?,?,?,?,1)', mt[1], 'admin', text, Date.now());
+    return { messages: await supThread(mt[1]) };
+  }
+  if (m == 'GET' && (mt = /^\/api\/admin\/support\/([^/]+)$/.exec(p))) {
+    adm(u);
+    await run("UPDATE support_msgs SET read_admin=1 WHERE user_id=? AND from_who='user'", mt[1]);
+    return { messages: await supThread(mt[1]) };
   }
   throw bad('غير موجود', 404);
 }
