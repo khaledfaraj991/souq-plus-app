@@ -185,7 +185,7 @@ var MAINCATS=["لأجلكم فقط","جديد في","ملابس نسائية","�
 function OP(p){if(p.store==="clothes"){if(p.cat==="أحذية")return p.grp==="أطفال"?["27","29","31","33","35"]:["38","39","40","41","42","43","44"];if(p.cat==="إكسسوارات")return[];return p.grp==="أطفال"?["2-3 سنوات","4-5 سنوات","6-8 سنوات","9-12 سنة"]:["S","M","L","XL"]}return p.store==="food"?["عادي","حار","بدون بصل"]:[]}
 function OL(p){return p.store==="food"?"التحضير":OP(p).length?"المقاس":""}
 var SL={PENDING:"بانتظار الدفع",FUNDED:"مدفوع — بانتظار الشحن",SHIPPED:"تم الشحن",RELEASED:"تم الاستلام والتسوية",DISPUTED:"نزاع مفتوح",REFUNDED:"أُعيد المبلغ"},SI={PENDING:0,FUNDED:1,SHIPPED:2,RELEASED:3,DISPUTED:2,REFUNDED:-1},TL=["بانتظار الدفع","مدفوع ومحجوز","تم الشحن","تم الاستلام"];
-var S={cut:1,bgc:"auto",cx:"",store:"clothes",view:"home",cat:"الكل",pid:"",qty:1,opt:"",lay:"grid",grp:"الكل",af:{},ed:{},src:null,next:"",back:"mer",lx:"gold",sort:"n",pay:"card",dm:"home",loc:"",cart:{},cat:0,cj:"",favs:{},user:null,tok:"",P:[],map:{},orders:[],sorders:[],aorders:[],adm:null,mers:[],nots:[],seen:0,cfg:{mock:true,card:true,commissionPct:10},am:"login",f:{},tmp:""};
+var S={cut:0,bgc:"auto",cx:"",store:"clothes",view:"home",cat:"الكل",pid:"",qty:1,opt:"",lay:"grid",grp:"الكل",af:{},ed:{},src:null,next:"",back:"mer",lx:"gold",sort:"n",pay:"card",dm:"home",loc:"",cart:{},cat:0,cj:"",favs:{},user:null,tok:"",P:[],map:{},orders:[],sorders:[],aorders:[],adm:null,mers:[],nots:[],seen:0,cfg:{mock:true,card:true,commissionPct:10},am:"login",f:{},tmp:""};
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function M(f){return (f/1000)+" د.أ"}
